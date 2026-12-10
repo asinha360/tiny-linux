@@ -6,7 +6,7 @@ I'm turning the X230 into an Arch-native machine. Arch makes you assemble the bo
 
 For a first-principles walkthrough written for someone who has never used Linux, read the report in [`docs/index.html`](docs/index.html).
 
-The result: a 1.0 MB kernel and a 1.3 MB initramfs that reach my shell **0.39 s** after the kernel starts.
+The kernel is 1.0 MB, the initramfs is 1.3 MB, and my shell comes up 0.39 s after the kernel starts.
 
 ```
                _
@@ -38,7 +38,7 @@ sudo pacman -S --needed base-devel bc cpio flex bison libelf qemu-system-x86
 ./build.sh run
 ```
 
-`build.sh` downloads Linux 7.3.8 and BusyBox 1.38.0 into `build/`, builds both, packs the initramfs and prints the sizes. `./build.sh run` boots it. Quit QEMU with **Ctrl-a, then x**. A full build takes a few minutes on the X230's two cores, most of it the kernel.
+`build.sh` downloads Linux 7.3.8 and BusyBox 1.38.0 into `build/`, builds both, packs the initramfs and prints the sizes. `./build.sh run` boots it. Quit QEMU with Ctrl-a, then x. A full build takes a few minutes on the X230's two cores, most of it the kernel.
 
 ## What's in the repo
 
@@ -92,7 +92,7 @@ Before adding an initramfs I booted the bare kernel. It ended in `VFS: Unable to
 
 ### 2. A static BusyBox
 
-The kernel runs exactly one program, so that program needs tools. BusyBox is one binary that acts as about 400 commands, choosing by `argv[0]`; `/bin/ls` is just a symlink to it. It's linked **statically** because my initramfs has no `/lib` and no `ld-linux.so`, and a dynamic binary would fail with a confusing "not found".
+The kernel runs exactly one program, so that program needs tools. BusyBox is one binary that acts as about 400 commands, choosing by `argv[0]`; `/bin/ls` is just a symlink to it. It's linked statically because my initramfs has no `/lib` and no `ld-linux.so`, and a dynamic binary would fail with a confusing "not found".
 
 ```bash
 make defconfig
@@ -153,11 +153,11 @@ The kernel has nothing left to run. That's why systemd never exits, and why a cr
 | Kernel | 1.0 MB bzImage, ~540 options, everything built in | `/boot/vmlinuz-linux`, ~9,650 options, 6,575 loadable modules in `/usr/lib/modules` |
 | Kernel command line | `-append "console=ttyS0"` | the `options` line (`root=UUID=... rw`); live copy in `/proc/cmdline` |
 | initramfs | `cpio` by hand, gzip, 1.3 MB | built by `mkinitcpio` from `HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck)`, zstd |
-| initramfs job | *is* the whole system | load disk drivers, find root, mount it, switch to it |
-| PID 1 | a 40-line shell script, then BusyBox `sh` | systemd, in the initramfs and again on the real root |
+| initramfs job | the whole system | load disk drivers, find root, mount it, switch to it |
+| PID 1 | a 38-line shell script, then BusyBox `sh` | systemd, in the initramfs and again on the real root |
 | Time | 0.39 s from kernel start to shell (KVM) | 1.8 s kernel + 4.5 s initrd + 26.3 s userspace (`systemd-analyze`, on an HDD) |
 
-The timings aren't a fair race. My real install has to find a disk, load drivers and start a desktop. But they show where the time goes, and that the kernel itself is the fast part.
+The timings aren't a fair race. My real install has to find a disk, load drivers and start a desktop. They still show where the time goes: the kernel itself takes 1.8 s of the 40.9.
 
 ## What I learned
 

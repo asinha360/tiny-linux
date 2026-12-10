@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tiny Linux from scratch</title>
-<meta name="claude:search" content="A first-principles report on building a minimal Linux system from source and booting it in QEMU. It explains firmware, the kernel, processes, PID 1, filesystems, the initramfs, linking and the bootloader for readers new to Linux, then walks through the build and compares it with a full Arch Linux install. Set as a quiet single-column index in the style of a hand-built personal blog, with dated-list rows, monospace labels and hairline rules.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
@@ -171,7 +170,7 @@ footer{padding-block:64px 48px;font-size:13px;color:var(--mute)}
 <section id="goal">
 <div class="lab">2 · The goal</div>
 <h2>Build the smallest Linux that boots to a prompt, and be able to explain every piece</h2>
-<p>In about an hour, from source code, with nothing borrowed from my installed system. It counts as done when:</p>
+<p>I gave myself about an hour and built everything from source, borrowing nothing from my installed system. It counts as done when:</p>
 <ul class="rows">
 <li><span class="k">boots</span><span>A virtual PC reaches a shell prompt running my own startup program.</span></li>
 <li><span class="k">reproduces</span><span>One command, <code>./build.sh</code>, rebuilds everything from downloaded source.</span></li>
@@ -197,19 +196,19 @@ footer{padding-block:64px 48px;font-size:13px;color:var(--mute)}
 
 <section id="concepts">
 <div class="lab">4 · The concepts</div>
-<h2>Eight ideas, from the silicon up, are enough to understand the whole boot</h2>
-<p>Each idea builds on the one before it. Read them in order once and the build in section&nbsp;5 reads as a list of obvious steps.</p>
+<h2>Eight ideas explain the whole boot, starting from the silicon</h2>
+<p>Each idea builds on the one before it, and section&nbsp;5 uses all eight.</p>
 
 <div class="sub">
 <h3><span class="k">4.1</span>Hardware runs instructions; firmware is the first program it runs</h3>
 <div class="def"><b>Firmware</b>software stored on a chip on the hardware itself. It is the first code the CPU runs.</div>
-<p>A CPU does one thing: fetch the next instruction from memory and execute it. It has no idea what a file or a program is. When power comes on, it starts executing firmware from a chip on the motherboard (the BIOS or UEFI; in QEMU, SeaBIOS). Firmware checks the hardware, then finds and loads the next program: the bootloader. Disk controllers and network cards carry small firmware of their own.</p>
+<p>A CPU does one thing: fetch the next instruction from memory and execute it. It knows nothing about files or programs. When power comes on, it starts executing firmware from a chip on the motherboard (the BIOS or UEFI; in QEMU, SeaBIOS). Firmware checks the hardware, then finds and loads the next program: the bootloader. Disk controllers and network cards carry small firmware of their own.</p>
 </div>
 
 <div class="sub">
 <h3><span class="k">4.2</span>The kernel is the one program with full control</h3>
 <div class="def"><b>Kernel</b>the program that runs with full control of the CPU, memory and devices. Every other program has to ask it.</div>
-<p>The CPU has privilege levels. The kernel runs at the top one; every other program runs at a restricted level where it can't touch hardware or another program's memory. To read a file or print a character, a program makes a system call, a request the kernel carries out for it. The kernel's scheduler shares the CPU between programs, and its virtual memory gives each one a private address space. That is what lets many programs run at once without wrecking each other.</p>
+<p>The CPU has privilege levels. The kernel runs at the top one; every other program runs at a restricted level where it can't touch hardware or another program's memory. To read a file or print a character, a program makes a system call, a request the kernel carries out for it. The kernel's scheduler shares the CPU between programs, and its virtual memory gives each one a private address space. Together they let many programs run at once without corrupting each other's memory.</p>
 <div class="fig box stack">
 <div>User space <span>· sh, ls, mount, /init</span></div>
 <div class="sys">system calls: open, read, write, mount, fork, execve</div>
@@ -391,7 +390,7 @@ find . -print0 | cpio --null -o -H newc --owner=0:0 | gzip &gt; ../initramfs.cpi
 <li><i style="background:var(--faint);opacity:.45"></i>Services and desktop<b>26.3 s</b></li>
 </ul>
 </div>
-<p class="cap"><b>Figure 7.</b> Boot time from <code>systemd-analyze</code> on the X230, against tiny Linux from kernel start to prompt, measured by its own <code>/proc/uptime</code> under QEMU with KVM. Not a fair race: Arch has a real disk to find and a desktop to start. It shows where the time goes.</p>
+<p class="cap"><b>Figure 7.</b> Boot time from <code>systemd-analyze</code> on the X230, against tiny Linux from kernel start to prompt, measured by its own <code>/proc/uptime</code> under QEMU with KVM. Arch also has a real disk to find and a desktop to start; the chart shows where each system spends its time.</p>
 
 <h3 style="margin-top:34px">The console, from kernel to prompt</h3>
 <div class="log">Linux version 7.3.8 (sniperzero@x230) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47)
@@ -422,7 +421,7 @@ tiny linux: kernel 7.3.8, up 0.39s
 <li><span class="k">initramfs</span><span>cpio by hand, gzip, 1.3 MB; it is the whole system<span class="s">mkinitcpio with <code>base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck</code>, zstd; finds and mounts the real root</span></span></li>
 <li><span class="k">PID 1</span><span>38-line script, then BusyBox sh<span class="s">systemd, in the initramfs and again on the real root</span></span></li>
 </ul>
-<p class="cap">First line: tiny Linux. Grey line: my X230. Nothing in my Arch boot is magic; each layer is one of these, with more drivers, more options and a supervisor in place of a shell.</p>
+<p class="cap">First line: tiny Linux. Grey line: my X230. Each layer of my Arch boot is one of these, with more drivers, more options and a supervisor in place of a shell.</p>
 </section>
 
 <section id="learned">
