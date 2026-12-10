@@ -1,4 +1,4 @@
-Script started on 2026-12-10 18:59:50+05:30 [COMMAND="qemu-system-x86_64 -enable-kvm -m 256 -nographic -kernel linux-7.3.8/arch/x86/boot/bzImage -initrd initramfs.cpio.gz -append console=ttyS0" TERM="tmux-256color" TTY="/dev/pts/1" COLUMNS="74" LINES="36"]
+Script started on 2026-12-10 19:29:48+05:30 [COMMAND="./build.sh run" TERM="tmux-256color" TTY="/dev/pts/1" COLUMNS="74" LINES="36"]
 SeaBIOS (version Arch Linux 1.17.0-2-2)
 
 
@@ -6,7 +6,7 @@ iPXE (http://ipxe.org) 00:03.0 C900 PCI2.10 PnP PMM+0EFD3DE0+0EF33DE0 C900
 Press Ctrl-B to configure iPXE (PCI 00:03.0)...                                                                               
 
 
-Booting from ROM...Linux version 7.3.8 (sniperzero@x230) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 PREEMPT Thu Dec 10 18:32:08 IST 2026
+Booting from ROM...Linux version 7.3.8 (sniperzero@x230) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47) #1 PREEMPT Thu Dec 10 19:26:39 IST 2026
 Command line: console=ttyS0
 x86/CPU: Model not found in latest microcode list
 BIOS-provided physical RAM map:
@@ -23,7 +23,7 @@ BIOS-e820: [mem 0x00000000fffc0000-0x00000000ffffffff]  device reserved
 NX (Execute Disable) protection: active
 APIC: Static calls initialized
 tsc: Fast TSC calibration using PIT
-tsc: Detected 2594.088 MHz processor
+tsc: Detected 2594.140 MHz processor
 last_pfn = 0xffe0 max_arch_pfn = 0x400000000
 x86/PAT: PAT support disabled because CONFIG_X86_PAT is disabled in the kernel.
 x86/PAT: Configuration [0-7]: WB  WT  UC- UC  WB  WT  UC- UC  
@@ -75,8 +75,8 @@ Console: colour VGA+ 80x25
 printk: console [ttyS0] enabled
 APIC: Switch to symmetric I/O mode setup
 ..TIMER: vector=0x30 apic1=0 pin1=2 apic2=-1 pin2=-1
-clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x25646b981d7, max_idle_ns: 440795327688 ns
-Calibrating delay loop (skipped), value calculated using timer frequency.. 5188.17 BogoMIPS (lpj=10376352)
+clocksource: tsc-early: mask: 0xffffffffffffffff max_cycles: 0x25649c689cb, max_idle_ns: 440795301474 ns
+Calibrating delay loop (skipped), value calculated using timer frequency.. 5188.28 BogoMIPS (lpj=10376560)
 Last level iTLB entries: 4KB 0, 2MB 0, 4MB 0
 Last level dTLB entries: 4KB 0, 2MB 0, 4MB 0, 1GB 0
 CPU: Intel QEMU Virtual CPU version 2.5+ (family: 0xf, model: 0x6b, stepping: 0x1)
@@ -103,8 +103,8 @@ Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
 serial8250: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
 serio: i8042 KBD port at 0x60,0x64 irq 1
 serio: i8042 AUX port at 0x60,0x64 irq 12
+sched_clock: Marking stable (327771537, 199260950)->(533243025, -6210538)
 input: AT Translated Set 2 keyboard as /devices/platform/i8042/serio0/input/input0
-sched_clock: Marking stable (378499400, 177180583)->(559345360, -3665377)
 input: ImExPS/2 Generic Explorer Mouse as /devices/platform/i8042/serio1/input/input2
 Freeing initrd memory: 1304K
 Freeing unused kernel image (initmem) memory: 584K
@@ -112,115 +112,22 @@ Write protecting the kernel read-only data: 4096k
 Freeing unused kernel image (text/rodata gap) memory: 316K
 Freeing unused kernel image (rodata/data gap) memory: 1676K
 Run /init as init process
+               _                                  
+   _________  (_)___  ___  ______________  _________
+  / ___/ __ \/ / __ \/ _ \/ ___/_  / _ \ / ___/ __ \
+ (__  ) / / / / /_/ /  __/ /    / /  __// /  / /_/ /
+/____/_/ /_/_/ .___/\___/_/    /___\___/_/   \____/ 
+            /_/                                     
+            Welcome to my custom tiny Linux
 
-tiny linux: kernel 7.3.8, up 0.41s
+tiny linux: kernel 7.3.8, up 0.39s
 
-~ # clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x25646b981d7, max_idle_ns: 440795327688 ns
+@sniperzero_tiny:~# clocksource: tsc: mask: 0xffffffffffffffff max_cycles: 0x25649c689cb, max_idle_ns: 440795301474 ns
 clocksource: Switched to clocksource tsc
-echo $$
-1
-~ # ps 
-PID   USER     TIME  COMMAND
-    1 0         0:00 /bin/sh
-    2 0         0:00 [kthreadd]
-    3 0         0:00 [pool_workqueue_]
-    4 0         0:00 [kworker/R-slub_]
-    5 0         0:00 [kworker/0:0-eve]
-    6 0         0:00 [kworker/0:0H]
-    7 0         0:00 [kworker/0:1-eve]
-    8 0         0:00 [kworker/u4:0-tt]
-    9 0         0:00 [kworker/R-mm_pe]
-   10 0         0:00 [ksoftirqd/0]
-   11 0         0:00 [kdevtmpfs]
-   12 0         0:00 [pr/ttyS0]
-   13 0         0:00 [oom_reaper]
-   14 0         0:00 [kworker/R-write]
-   15 0         0:00 [kswapd0]
-   16 0         0:00 [kworker/u4:1-ev]
-   17 0         0:00 [kworker/u4:2-ev]
-   24 0         0:00 ps
-~ # cat /proxc~ # cat /proc/cm~ # cat /proc/cmdline 
-console=ttyS0
-~ # ls -/dev
-console  ptye6    ptyt1    ptyxc    tty42    ttycc    ttyr7    ttyw2
-full     ptye7    ptyt2    ptyxd    tty43    ttycd    ttyr8    ttyw3
-kmsg     ptye8    ptyt3    ptyxe    tty44    ttyce    ttyr9    ttyw4
-null     ptye9    ptyt4    ptyxf    tty45    ttycf    ttyra    ttyw5
-ptmx     ptyea    ptyt5    ptyy0    tty46    ttyd0    ttyrb    ttyw6
-ptya0    ptyeb    ptyt6    ptyy1    tty47    ttyd1    ttyrc    ttyw7
-ptya1    ptyec    ptyt7    ptyy2    tty48    ttyd2    ttyrd    ttyw8
-ptya2    ptyed    ptyt8    ptyy3    tty49    ttyd3    ttyre    ttyw9
-ptya3    ptyee    ptyt9    ptyy4    tty5     ttyd4    ttyrf    ttywa
-ptya4    ptyef    ptyta    ptyy5    tty50    ttyd5    ttys0    ttywb
-ptya5    ptyp0    ptytb    ptyy6    tty51    ttyd6    ttys1    ttywc
-ptya6    ptyp1    ptytc    ptyy7    tty52    ttyd7    ttys2    ttywd
-ptya7    ptyp2    ptytd    ptyy8    tty53    ttyd8    ttys3    ttywe
-ptya8    ptyp3    ptyte    ptyy9    tty54    ttyd9    ttys4    ttywf
-ptya9    ptyp4    ptytf    ptyya    tty55    ttyda    ttys5    ttyx0
-ptyaa    ptyp5    ptyu0    ptyyb    tty56    ttydb    ttys6    ttyx1
-ptyab    ptyp6    ptyu1    ptyyc    tty57    ttydc    ttys7    ttyx2
-ptyac    ptyp7    ptyu2    ptyyd    tty58    ttydd    ttys8    ttyx3
-ptyad    ptyp8    ptyu3    ptyye    tty59    ttyde    ttys9    ttyx4
-ptyae    ptyp9    ptyu4    ptyyf    tty6     ttydf    ttysa    ttyx5
-ptyaf    ptypa    ptyu5    ptyz0    tty60    ttye0    ttysb    ttyx6
-ptyb0    ptypb    ptyu6    ptyz1    tty61    ttye1    ttysc    ttyx7
-ptyb1    ptypc    ptyu7    ptyz2    tty62    ttye2    ttysd    ttyx8
-ptyb2    ptypd    ptyu8    ptyz3    tty63    ttye3    ttyse    ttyx9
-ptyb3    ptype    ptyu9    ptyz4    tty7     ttye4    ttysf    ttyxa
-ptyb4    ptypf    ptyua    ptyz5    tty8     ttye5    ttyt0    ttyxb
-ptyb5    ptyq0    ptyub    ptyz6    tty9     ttye6    ttyt1    ttyxc
-ptyb6    ptyq1    ptyuc    ptyz7    ttyS0    ttye7    ttyt2    ttyxd
-ptyb7    ptyq2    ptyud    ptyz8    ttyS1    ttye8    ttyt3    ttyxe
-ptyb8    ptyq3    ptyue    ptyz9    ttyS2    ttye9    ttyt4    ttyxf
-ptyb9    ptyq4    ptyuf    ptyza    ttyS3    ttyea    ttyt5    ttyy0
-ptyba    ptyq5    ptyv0    ptyzb    ttya0    ttyeb    ttyt6    ttyy1
-ptybb    ptyq6    ptyv1    ptyzc    ttya1    ttyec    ttyt7    ttyy2
-ptybc    ptyq7    ptyv2    ptyzd    ttya2    ttyed    ttyt8    ttyy3
-ptybd    ptyq8    ptyv3    ptyze    ttya3    ttyee    ttyt9    ttyy4
-ptybe    ptyq9    ptyv4    ptyzf    ttya4    ttyef    ttyta    ttyy5
-ptybf    ptyqa    ptyv5    random   ttya5    ttyp0    ttytb    ttyy6
-ptyc0    ptyqb    ptyv6    tty      ttya6    ttyp1    ttytc    ttyy7
-ptyc1    ptyqc    ptyv7    tty0     ttya7    ttyp2    ttytd    ttyy8
-ptyc2    ptyqd    ptyv8    tty1     ttya8    ttyp3    ttyte    ttyy9
-ptyc3    ptyqe    ptyv9    tty10    ttya9    ttyp4    ttytf    ttyya
-ptyc4    ptyqf    ptyva    tty11    ttyaa    ttyp5    ttyu0    ttyyb
-ptyc5    ptyr0    ptyvb    tty12    ttyab    ttyp6    ttyu1    ttyyc
-ptyc6    ptyr1    ptyvc    tty13    ttyac    ttyp7    ttyu2    ttyyd
-ptyc7    ptyr2    ptyvd    tty14    ttyad    ttyp8    ttyu3    ttyye
-ptyc8    ptyr3    ptyve    tty15    ttyae    ttyp9    ttyu4    ttyyf
-ptyc9    ptyr4    ptyvf    tty16    ttyaf    ttypa    ttyu5    ttyz0
-ptyca    ptyr5    ptyw0    tty17    ttyb0    ttypb    ttyu6    ttyz1
-ptycb    ptyr6    ptyw1    tty18    ttyb1    ttypc    ttyu7    ttyz2
-ptycc    ptyr7    ptyw2    tty19    ttyb2    ttypd    ttyu8    ttyz3
-ptycd    ptyr8    ptyw3    tty2     ttyb3    ttype    ttyu9    ttyz4
-ptyce    ptyr9    ptyw4    tty20    ttyb4    ttypf    ttyua    ttyz5
-ptycf    ptyra    ptyw5    tty21    ttyb5    ttyq0    ttyub    ttyz6
-ptyd0    ptyrb    ptyw6    tty22    ttyb6    ttyq1    ttyuc    ttyz7
-ptyd1    ptyrc    ptyw7    tty23    ttyb7    ttyq2    ttyud    ttyz8
-ptyd2    ptyrd    ptyw8    tty24    ttyb8    ttyq3    ttyue    ttyz9
-ptyd3    ptyre    ptyw9    tty25    ttyb9    ttyq4    ttyuf    ttyza
-ptyd4    ptyrf    ptywa    tty26    ttyba    ttyq5    ttyv0    ttyzb
-ptyd5    ptys0    ptywb    tty27    ttybb    ttyq6    ttyv1    ttyzc
-ptyd6    ptys1    ptywc    tty28    ttybc    ttyq7    ttyv2    ttyzd
-ptyd7    ptys2    ptywd    tty29    ttybd    ttyq8    ttyv3    ttyze
-ptyd8    ptys3    ptywe    tty3     ttybe    ttyq9    ttyv4    ttyzf
-ptyd9    ptys4    ptywf    tty30    ttybf    ttyqa    ttyv5    urandom
-ptyda    ptys5    ptyx0    tty31    ttyc0    ttyqb    ttyv6    vcs
-ptydb    ptys6    ptyx1    tty32    ttyc1    ttyqc    ttyv7    vcs1
-ptydc    ptys7    ptyx2    tty33    ttyc2    ttyqd    ttyv8    vcsa
-ptydd    ptys8    ptyx3    tty34    ttyc3    ttyqe    ttyv9    vcsa1
-ptyde    ptys9    ptyx4    tty35    ttyc4    ttyqf    ttyva    vcsu
-ptydf    ptysa    ptyx5    tty36    ttyc5    ttyr0    ttyvb    vcsu1
-ptye0    ptysb    ptyx6    tty37    ttyc6    ttyr1    ttyvc    zero
-ptye1    ptysc    ptyx7    tty38    ttyc7    ttyr2    ttyvd
-ptye2    ptysd    ptyx8    tty39    ttyc8    ttyr3    ttyve
-ptye3    ptyse    ptyx9    tty4     ttyc9    ttyr4    ttyvf
-ptye4    ptysf    ptyxa    tty40    ttyca    ttyr5    ttyw0
-ptye5    ptyt0    ptyxb    tty41    ttycb    ttyr6    ttyw1
-~ # free
-              total        used        free      shared  buff/cache   available
-Mem:         253308        3320      245844           0        4144      242844
-Swap:             0           0           0
-~ # QEMU: Terminated
+exit
+Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000000
+Kernel Offset: disabled
+---[ end Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000000 ]---
+QEMU: Terminated
 
-Script done on 2026-12-10 19:02:38+05:30 [COMMAND_EXIT_CODE="0"]
+Script done on 2026-12-10 19:30:17+05:30 [COMMAND_EXIT_CODE="0"]
