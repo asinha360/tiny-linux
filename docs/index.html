@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiny Linux from scratch</title>
+<meta name="claude:search" content="A first-principles report on building a minimal Linux system from source and booting it in QEMU. It explains firmware, the kernel, processes, PID 1, filesystems, the initramfs, linking and the bootloader for readers new to Linux, then walks through the build and compares it with a full Arch Linux install. Set as a quiet single-column index in the style of a hand-built personal blog, with dated-list rows, monospace labels and hairline rules.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* VOICE work: a technical write-up for a reader who has never used Linux
+   IDEA a hand-built personal blog index: one narrow column, a muted left column of keys, hairline rows
+   PICTURE figure 1, the boot chain as a list of layers from silicon to shell, PID 1 inverted in ink
+   COLOUR AND TYPE near-white paper, near-black ink, greys only; ink itself is the one accent; Inter + JetBrains Mono labels
+   LAYOUT 680px column centred at every width; key column 128px, stacks above its text below 520px */
+:root{color-scheme:light dark;
+--bg:light-dark(#FBFBFC,#111113);--sheet:light-dark(#F3F3F5,#1A1A1E);--ink:light-dark(#18181B,#ECECEF);
+--mute:light-dark(#6E6E76,#9A9AA2);--faint:light-dark(#A6A6AE,#5E5E66);--rule:light-dark(#EAEAED,#26262B);
+--sans:'Inter',system-ui,-apple-system,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+.col{max-width:680px;margin:0 auto;padding-inline:max(5vw,16px)}
+a{color:inherit;text-decoration-color:var(--faint);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--ink)}
+a:focus-visible,button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+p{margin:0 0 14px}
+h1{font-size:clamp(26px,4vw,32px);line-height:1.15;letter-spacing:-.02em;font-weight:600;margin:0 0 14px;text-wrap:balance}
+h2{font-size:21px;line-height:1.3;letter-spacing:-.01em;font-weight:600;margin:0 0 12px;text-wrap:balance}
+h3{font-size:16px;line-height:1.4;font-weight:600;margin:0 0 6px}
+h3 .k{color:var(--mute);font-weight:500;margin-right:8px;font-variant-numeric:tabular-nums}
+code{font:13.5px var(--mono);font-weight:500;overflow-wrap:anywhere}
+.lab{font:700 13px/1.3 var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 18px}
+.top{display:flex;justify-content:space-between;align-items:baseline;padding-block:28px 0}
+.top b{font-weight:600}
+.top nav{display:flex;gap:20px;color:var(--mute)}
+.top nav a{text-decoration:none}
+.top nav a:hover{color:var(--ink)}
+section{padding-block:56px 0}
+.lede{color:var(--mute);font-size:17px}
+.rows{list-style:none;padding:0;margin:0}
+.rows li{display:grid;grid-template-columns:128px minmax(0,1fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--rule);align-items:baseline}
+.rows .k{color:var(--mute);font-size:14px;font-variant-numeric:tabular-nums}
+.rows .s{display:block;color:var(--mute);font-size:14px;line-height:1.5;margin-top:2px}
+.rows a{text-decoration:none}
+.rows a:hover{text-decoration:underline}
+.rows.toc li{padding:10px 0}
+.layers li{padding:11px 12px;margin:0 -12px}
+.layers li.inv{background:var(--ink);color:var(--bg);border-radius:4px;border-color:transparent}
+.layers li.inv .k,.layers li.inv .s{color:var(--bg);opacity:.8}
+.layers code{font-size:12.5px}
+.cap{font-size:14px;color:var(--mute);margin:12px 0 0}
+.cap b{color:var(--ink);font-weight:500}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:28px}
+.stats div{font-size:13px;color:var(--mute);line-height:1.4}
+.stats b{display:block;font-size:22px;font-weight:600;color:var(--ink);letter-spacing:-.01em;white-space:nowrap;font-variant-numeric:tabular-nums;margin-bottom:2px}
+.def{border-left:1px solid var(--faint);padding:1px 0 1px 14px;margin:0 0 14px;color:var(--ink)}
+.def b{font-weight:600;margin-right:6px}
+.note{font-size:14px;color:var(--mute);margin:4px 0 14px}
+.note b{font:700 12px var(--mono);letter-spacing:.04em;text-transform:uppercase;margin-right:8px}
+.sub{padding-top:30px}
+.fig{margin:18px 0 4px}
+.code{position:relative;margin:12px 0 16px}
+.code pre{margin:0;background:var(--sheet);border-radius:6px;padding:14px 16px;font:13px/1.6 var(--mono);font-weight:500;overflow-x:auto}
+.cp{position:absolute;top:6px;right:6px;font:500 12px var(--sans);color:var(--mute);background:var(--bg);border:1px solid var(--rule);border-radius:4px;padding:4px 9px;min-height:30px;cursor:pointer}
+.cp:hover{color:var(--ink);border-color:var(--faint)}
+.box{border:1px solid var(--rule);border-radius:6px}
+.stack div{padding:11px 14px;border-top:1px solid var(--rule);font-size:15px}
+.stack div:first-child{border-top:0}
+.stack span{color:var(--mute)}
+.stack .sys{background:var(--sheet);font:500 12.5px var(--mono);color:var(--mute);text-align:center;padding-block:7px}
+.stack .inv{background:var(--ink);color:var(--bg)}
+.stack .inv span{color:var(--bg);opacity:.8}
+.tree{font:13px/1.75 var(--mono);font-weight:500;background:var(--sheet);border-radius:6px;padding:14px 16px;overflow-x:auto;white-space:pre}
+.tree i{font-style:normal;color:var(--mute)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.two .box{padding:12px 14px;font-size:14.5px}
+.two ol{margin:0;padding-left:18px}
+.two .on{border-color:var(--ink)}
+.map{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;font:500 12.5px var(--mono)}
+.map span{background:var(--sheet);border-radius:4px;padding:8px 10px;overflow-wrap:anywhere}
+.map .lab{margin:0 0 2px;font-size:12px}
+.steps{list-style:none;padding:0;margin:0}
+.steps>li{padding:22px 0 4px;border-top:1px solid var(--rule)}
+.steps>li:first-child{border-top:0;padding-top:4px}
+.opts{list-style:none;padding:0;margin:4px 0 14px}
+.opts li{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;padding:6px 0;border-bottom:1px solid var(--rule);font-size:14.5px}
+.opts code{font-size:12.5px}
+.opts span{color:var(--mute)}
+.chart{font-size:14px}
+.br{display:grid;grid-template-columns:88px minmax(0,1fr) 56px;gap:12px;align-items:center;margin-bottom:10px}
+.br .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{display:flex;height:22px;border-radius:3px;overflow:hidden;background:var(--sheet)}
+.bar i{display:block;height:100%;border-right:2px solid var(--bg)}
+.ticks{display:grid;grid-template-columns:88px minmax(0,1fr) 56px;gap:12px;font-size:12px;color:var(--faint)}
+.ticks div{display:flex;justify-content:space-between}
+.legend{list-style:none;padding:0;margin:14px 0 0;font-size:14px}
+.legend li{display:flex;align-items:center;gap:10px;padding:5px 0;border-bottom:1px solid var(--rule);color:var(--mute)}
+.legend i{width:10px;height:10px;border-radius:2px;flex:none}
+.legend b{margin-left:auto;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.log{font:12.5px/1.65 var(--mono);font-weight:500;background:var(--sheet);border-radius:6px;padding:14px 16px;overflow-x:auto;white-space:pre;color:var(--mute)}
+.log b{color:var(--ink);font-weight:700}
+.learn{list-style:none;padding:0;margin:0}
+.learn li{padding:14px 0;border-bottom:1px solid var(--rule)}
+footer{padding-block:64px 48px;font-size:13px;color:var(--mute)}
+@media(max-width:520px){.rows li{grid-template-columns:minmax(0,1fr);gap:2px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}.two,.map{grid-template-columns:minmax(0,1fr)}.map .lab:nth-child(2){display:none}.opts li{grid-template-columns:minmax(0,1fr);gap:0}.br,.ticks{grid-template-columns:70px minmax(0,1fr) 50px;gap:8px}}
+</style>
+</head>
+<body>
+<div class="col">
+
+<header class="top"><b>tiny linux</b><nav><a href="#contents">contents</a><a href="https://github.com/asinha360/tiny-linux">source</a></nav></header>
+
+<section style="padding-top:64px">
+<div class="lab">Report</div>
+<h1>Tiny Linux, built from the ground up</h1>
+<p class="lede">I built a working Linux system from four pieces: a 1&nbsp;MB kernel, one program that acts as about 400 commands, a 38-line startup script and an archive to carry them. It boots to a prompt in 0.39 seconds. This is how a computer gets from silicon to a shell, written for someone who has never used Linux.</p>
+<ul class="rows">
+<li><span class="k">built on</span><span>ThinkPad X230, Core i5, 2 cores / 4 threads, Arch Linux</span></li>
+<li><span class="k">booted in</span><span>QEMU, a virtual PC</span></li>
+<li><span class="k">date</span><span>2026-12-10</span></li>
+</ul>
+</section>
+
+<section>
+<div class="lab">Figure 1 · the boot chain</div>
+<ul class="rows layers" aria-label="Boot chain, from the top layer to the hardware">
+<li><span class="k">you</span><span>Type commands at a prompt<span class="s"><code>~ #</code> here · Hyprland on my Arch</span></span></li>
+<li><span class="k">shell</span><span>Reads a command, runs the program it names<span class="s">BusyBox sh · zsh</span></span></li>
+<li class="inv"><span class="k">PID 1</span><span>The first program; starts everything else<span class="s">/init, 38 lines · systemd</span></span></li>
+<li><span class="k">initramfs</span><span>A first filesystem, unpacked into RAM<span class="s">1.3 MB, packed by hand · mkinitcpio image</span></span></li>
+<li><span class="k">kernel</span><span>Controls CPU, memory and devices<span class="s">1.0 MB, 542 options · about 9,650 options</span></span></li>
+<li><span class="k">bootloader</span><span>Loads kernel and initramfs, passes a command line<span class="s">QEMU flags · systemd-boot</span></span></li>
+<li><span class="k">firmware</span><span>First code the CPU runs, stored on a chip<span class="s">SeaBIOS · X230 BIOS</span></span></li>
+<li><span class="k">hardware</span><span>Executes instructions, nothing more<span class="s">virtual PC, 256 MB · Core i5, HDD</span></span></li>
+</ul>
+<p class="cap"><b>Figure 1.</b> Power starts at the bottom; each layer loads the one above and hands over. Grey lines read: this build · my Arch install. This project builds the three middle layers by hand.</p>
+<div class="stats">
+<div><b>0.39 s</b>kernel start to prompt</div>
+<div><b>1.0 MB</b>kernel image</div>
+<div><b>1.3 MB</b>whole system, compressed</div>
+<div><b>38</b>lines in my PID 1</div>
+</div>
+</section>
+
+<section id="contents">
+<div class="lab">Contents</div>
+<ul class="rows toc">
+<li><span class="k">1</span><a href="#problem">The problem</a></li>
+<li><span class="k">2</span><a href="#goal">The goal</a></li>
+<li><span class="k">3</span><a href="#tools">The tools</a></li>
+<li><span class="k">4</span><a href="#concepts">Eight concepts, from the silicon up</a></li>
+<li><span class="k">5</span><a href="#build">The build, in five steps</a></li>
+<li><span class="k">6</span><a href="#results">Results</a></li>
+<li><span class="k">7</span><a href="#arch">Compared with my Arch install</a></li>
+<li><span class="k">8</span><a href="#learned">What I learned</a></li>
+</ul>
+</section>
+
+<section id="problem">
+<div class="lab">1 · The problem</div>
+<h2>Forty seconds pass between the power button and my desktop, and I couldn't name what runs in them</h2>
+<p>Press power on my ThinkPad and about forty seconds later a desktop appears. In between, a chain of programs runs, each one loading the next and handing over control: firmware, a bootloader, the kernel, a small temporary system in memory, and finally the first real program, which starts everything else.</p>
+<p>Arch Linux makes you assemble that chain yourself. Even so, a normal install hides most of it behind thousands of options, drivers and services. I wanted to see the chain with nothing else in the way.</p>
+<p class="note"><b>Measured</b>Firmware 5.4 s, bootloader 2.8 s, kernel 1.8 s, initramfs 4.5 s, services and desktop 26.3 s, from <code>systemd-analyze</code> on the X230.</p>
+</section>
+
+<section id="goal">
+<div class="lab">2 · The goal</div>
+<h2>Build the smallest Linux that boots to a prompt, and be able to explain every piece</h2>
+<p>In about an hour, from source code, with nothing borrowed from my installed system. It counts as done when:</p>
+<ul class="rows">
+<li><span class="k">boots</span><span>A virtual PC reaches a shell prompt running my own startup program.</span></li>
+<li><span class="k">reproduces</span><span>One command, <code>./build.sh</code>, rebuilds everything from downloaded source.</span></li>
+<li><span class="k">maps</span><span>Each piece lines up with the same piece in my real Arch install.</span></li>
+</ul>
+<p class="note" style="margin-top:14px"><b>Constraint</b>Everything boots inside QEMU. My real bootloader, <code>/boot</code> and installed packages stay untouched.</p>
+</section>
+
+<section id="tools">
+<div class="lab">3 · The tools</div>
+<h2>Seven tools, all ordinary Arch packages or downloads</h2>
+<ul class="rows">
+<li><span class="k">Linux 7.3.8</span><span>The kernel's source code, in C<span class="s">compiled into my 1 MB kernel</span></span></li>
+<li><span class="k">GCC, make</span><span>A compiler and a build runner<span class="s">turning source into machine code</span></span></li>
+<li><span class="k">flex, bison, bc, libelf</span><span>Helper programs the kernel build calls<span class="s">reading config files, computing constants, handling ELF files</span></span></li>
+<li><span class="k">BusyBox 1.38.0</span><span>One program that provides about 400 Unix commands<span class="s">every command inside my system</span></span></li>
+<li><span class="k">cpio, gzip</span><span>An archiver and a compressor<span class="s">packing my system into one file</span></span></li>
+<li><span class="k">QEMU + KVM</span><span>A virtual PC; KVM lets it run on the real CPU<span class="s">booting safely, away from my real install</span></span></li>
+<li><span class="k">script</span><span>Records a terminal session to a file<span class="s">capturing the boot log</span></span></li>
+</ul>
+<p class="note" style="margin-top:14px"><b>Installed</b><code>bc</code> and <code>qemu-system-x86</code>. The rest were already on the X230.</p>
+</section>
+
+<section id="concepts">
+<div class="lab">4 · The concepts</div>
+<h2>Eight ideas, from the silicon up, are enough to understand the whole boot</h2>
+<p>Each idea builds on the one before it. Read them in order once and the build in section&nbsp;5 reads as a list of obvious steps.</p>
+
+<div class="sub">
+<h3><span class="k">4.1</span>Hardware runs instructions; firmware is the first program it runs</h3>
+<div class="def"><b>Firmware</b>software stored on a chip on the hardware itself. It is the first code the CPU runs.</div>
+<p>A CPU does one thing: fetch the next instruction from memory and execute it. It has no idea what a file or a program is. When power comes on, it starts executing firmware from a chip on the motherboard (the BIOS or UEFI; in QEMU, SeaBIOS). Firmware checks the hardware, then finds and loads the next program: the bootloader. Disk controllers and network cards carry small firmware of their own.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.2</span>The kernel is the one program with full control</h3>
+<div class="def"><b>Kernel</b>the program that runs with full control of the CPU, memory and devices. Every other program has to ask it.</div>
+<p>The CPU has privilege levels. The kernel runs at the top one; every other program runs at a restricted level where it can't touch hardware or another program's memory. To read a file or print a character, a program makes a system call, a request the kernel carries out for it. The kernel's scheduler shares the CPU between programs, and its virtual memory gives each one a private address space. That is what lets many programs run at once without wrecking each other.</p>
+<div class="fig box stack">
+<div>User space <span>· sh, ls, mount, /init</span></div>
+<div class="sys">system calls: open, read, write, mount, fork, execve</div>
+<div class="inv">Kernel <span>· scheduler, memory, filesystems, drivers</span></div>
+<div>Hardware <span>· CPU, RAM, serial port, disk</span></div>
+</div>
+<p class="cap"><b>Figure 2.</b> The privilege boundary. Programs reach the hardware only through system calls.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.3</span>A program is an ELF file; a running program is a process</h3>
+<div class="def"><b>ELF</b>Executable and Linkable Format, the file format of Linux programs: headers that say where code and data belong in memory, then the code itself.</div>
+<div class="def"><b>Process</b>a running program, with its own memory, open files and an ID number, the PID.</div>
+<p>To start a program, the kernel reads its ELF headers, maps the code into memory and jumps to its first instruction. A text file that starts with <code>#!</code> is handled differently: the kernel runs the interpreter named on that line, such as <code>/bin/sh</code>, and passes the file to it. The kernel only understands these formats if it is built with them, which is why two of my kernel options are <code>BINFMT_ELF</code> and <code>BINFMT_SCRIPT</code>.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.4</span>PID 1 is the first process, and it must never exit</h3>
+<div class="def"><b>PID 1</b>the first process the kernel starts. Every other user process descends from it.</div>
+<p>The kernel starts exactly one program. Everything else in user space is started by that program or by its children. PID 1 also adopts any process whose parent dies. If PID 1 itself exits, the kernel has nothing left to run and stops with a panic. I tested that on purpose (section&nbsp;6).</p>
+<div class="fig tree">PID 1   /bin/sh         <i>my /init, replaced by the shell</i>
+  └─ sh             <i>the heartbeat loop</i>
+       └─ sleep 5
+PID 2   [kthreadd]      <i>kernel threads, in brackets</i>
+  └─ [kworker/0:0] ...</div>
+<p class="cap"><b>Figure 3.</b> The process tree inside my system, simplified from <code>ps</code>. On Arch, PID 1 is systemd; my X230 runs about 200 processes at idle.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.5</span>Linux presents almost everything as files</h3>
+<div class="def"><b>Filesystem</b>a way of presenting data as a tree of folders and files.</div>
+<p>Some filesystems live on a disk. Others are generated by the kernel on the spot and exist only while you look at them. My <code>/init</code> mounts three of these: <code>/proc</code> for processes and kernel settings (<code>/proc/cmdline</code> is the kernel command line), <code>/sys</code> for devices and drivers, and <code>/dev</code> for device files such as <code>/dev/ttyS0</code>, the serial port my console runs on.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.6</span>The initramfs is a first filesystem, unpacked into RAM</h3>
+<div class="def"><b>initramfs</b>an archive the bootloader loads next to the kernel. The kernel unpacks it into memory, uses it as its first filesystem and runs <code>/init</code> from it.</div>
+<p>At boot the kernel has no disk drivers loaded, so it can't read a disk yet. It needs a first filesystem from somewhere else. The initramfs solves that: a <code>cpio</code> archive, carried in memory. On Arch it is a small toolbox whose job is to load disk drivers, find the real root filesystem, mount it and hand over. In my build the initramfs is the whole system.</p>
+<div class="fig tree">initramfs.cpio.gz   <i>1.3 MB</i>
+├─ init           <i>my PID 1, a shell script</i>
+├─ bin/           <i>busybox + 94 links: sh, ls, mount ...</i>
+├─ sbin/ usr/     <i>more links to busybox</i>
+├─ proc/ sys/     <i>empty, mounted by /init</i>
+└─ dev/           <i>empty, the kernel fills it</i></div>
+<p class="cap"><b>Figure 4.</b> Everything in my system, in one archive.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.7</span>Linking joins code together; static linking needs nothing at run time</h3>
+<div class="def"><b>Linker</b>at build time, <code>ld</code> joins compiled pieces of code into one program. At run time, the dynamic linker <code>ld.so</code> loads the shared libraries a program needs.</div>
+<p>Most Linux programs are dynamically linked: they rely on shared libraries in <code>/lib</code>, loaded when they start. My initramfs has no <code>/lib</code> and no <code>ld.so</code>, so a dynamic program would fail with a confusing "not found" even though the file exists. I built BusyBox static, which copies the library code it needs into the binary.</p>
+<div class="fig two">
+<div class="box"><div class="lab" style="margin-bottom:8px">Dynamic</div><ol><li>Kernel loads the program</li><li>Kernel starts <code>ld.so</code></li><li><code>ld.so</code> loads <code>libc.so</code> from <code>/lib</code></li><li>Program runs</li></ol></div>
+<div class="box on"><div class="lab" style="margin-bottom:8px;color:var(--ink)">Static, as in my build</div><ol><li>Kernel loads the program</li><li>Program runs, libraries included</li></ol></div>
+</div>
+<p class="cap"><b>Figure 5.</b> Why a bare initramfs needs static programs.</p>
+</div>
+
+<div class="sub">
+<h3><span class="k">4.8</span>The bootloader loads two files and passes one line of text</h3>
+<div class="def"><b>Kernel command line</b>a line of text the bootloader passes to the kernel, like arguments to a program. The kernel reads some of it and passes the rest to PID 1.</div>
+<p>A bootloader has a small job: load the kernel and the initramfs into memory, hand the kernel its command line, and jump to it. On my X230 that is systemd-boot, configured by a three-line file. In this project QEMU plays the bootloader, and its flags map line for line.</p>
+<div class="fig map">
+<div class="lab">systemd-boot, arch.conf</div><div class="lab">QEMU, this build</div>
+<span>linux /vmlinuz-linux</span><span>-kernel bzImage</span>
+<span>initrd /initramfs-linux.img</span><span>-initrd initramfs.cpio.gz</span>
+<span>options root=UUID=... rw</span><span>-append "console=ttyS0"</span>
+</div>
+<p class="cap"><b>Figure 6.</b> The same three facts, written for two bootloaders. <code>console=ttyS0</code> sends the console to the serial port, which QEMU's <code>-nographic</code> connects to my terminal.</p>
+</div>
+<p class="note" style="margin-top:22px"><b>On Arch</b><code>cat /proc/cmdline</code> shows the live command line, <code>lsinitcpio /boot/initramfs-linux.img</code> lists the real initramfs, <code>ps -p 1</code> shows systemd.</p>
+</section>
+
+<section id="build">
+<div class="lab">5 · The build</div>
+<h2>Five steps, each one producing a layer of figure 1</h2>
+<p>I typed these on the X230 in <code>~/projects/tiny-linux-build</code>. The repository's <code>build.sh</code> runs the same steps in one go.</p>
+<ol class="steps">
+<li>
+<h3><span class="k">5.1</span>Compile a kernel with almost nothing in it</h3>
+<p><code>make tinyconfig</code> turns off nearly every option, to the point where the kernel can't even print. I add back twelve, kept in <code>config/tiny-qemu.config</code>:</p>
+<ul class="opts">
+<li><code>64BIT</code><span>tinyconfig defaults to 32-bit on x86</span></li>
+<li><code>PRINTK</code><span>lets the kernel print at all</span></li>
+<li><code>TTY, SERIAL_8250(_CONSOLE)</code><span>a terminal layer and the serial port as console</span></li>
+<li><code>BLK_DEV_INITRD, RD_GZIP</code><span>unpack a gzip'd initramfs</span></li>
+<li><code>BINFMT_ELF, BINFMT_SCRIPT</code><span>run programs and #! scripts</span></li>
+<li><code>PROC_FS, SYSFS, DEVTMPFS</code><span>/proc, /sys and /dev</span></li>
+</ul>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>make tinyconfig
+scripts/kconfig/merge_config.sh -m .config ../tiny-qemu.config
+make olddefconfig
+make -j4 bzImage</code></pre></div>
+<p class="note"><b>On Arch</b>the <code>linux</code> package is the same source with about 9,650 options set, most of them built as 6,575 loadable modules.</p>
+</li>
+<li>
+<h3><span class="k">5.2</span>Build every command as one static program</h3>
+<p>BusyBox picks which command to act as from the name it was started under, so <code>/bin/ls</code> is just a link to <code>busybox</code>. One <code>sed</code> turns on static linking and turns off <code>tc</code>, which doesn't compile against recent kernel headers.</p>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>make defconfig
+sed -i -e 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' \
+       -e 's/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
+make -j4
+make CONFIG_PREFIX=../rootfs install</code></pre></div>
+</li>
+<li>
+<h3><span class="k">5.3</span>Write PID 1</h3>
+<p>Mount the three generated filesystems, name the machine, print a banner, start one small background "service", then become the shell. <code>exec</code> replaces the script with the shell, so the shell becomes PID 1. <code>setsid cttyhack</code> gives it a proper terminal so Ctrl-C works.</p>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>#!/bin/sh
+# PID 1: set up the pseudo-filesystems, say hello, become a shell
+
+mount -t proc           none /proc
+mount -t sysfs          none /sys
+mount -t devtmpfs       none /dev
+
+hostname sniperzero_tiny
+
+# Clear the screen for banner
+clear
+
+# Prints custom banner
+cat &lt;&lt; "EOF"
+               _
+   _________  (_)___  ___  ______________  _________
+  / ___/ __ \/ / __ \/ _ \/ ___/_  / _ \ / ___/ __ \
+ (__  ) / / / / /_/ /  __/ /    / /  __// /  / /_/ /
+/____/_/ /_/_/ .___/\___/_/    /___\___/_/   \____/
+            /_/
+            Welcome to my custom tiny Linux
+EOF
+
+
+echo
+echo "tiny linux: kernel $(uname -r), up $(cut -d' ' -f1 /proc/uptime)s"
+echo
+
+# Prompt that shows the hostname
+export PS1='\u@\h:\w\$ '
+
+# Tiny "service" before exec replaces the script with the shell
+mkdir -p /tmp
+mount -t tmpfs tmpfs /tmp
+
+(while true; do date &gt; /tmp/heartbeat; sleep 5; done) &amp;
+
+exec setsid cttyhack /bin/sh</code></pre></div>
+<p class="note"><b>On Arch</b>PID 1 is systemd. It does these same mounts first, then starts and supervises the system's services: 43 loaded on my X230, 17 running at idle, each one a child like my heartbeat loop.</p>
+</li>
+<li>
+<h3><span class="k">5.4</span>Pack the folder into an initramfs</h3>
+<p>The kernel reads the <code>newc</code> cpio format. <code>--owner=0:0</code> records every file as owned by root, although I built them as a normal user.</p>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>cd rootfs
+find . -print0 | cpio --null -o -H newc --owner=0:0 | gzip &gt; ../initramfs.cpio.gz</code></pre></div>
+<p class="note"><b>On Arch</b><code>mkinitcpio</code> builds the image from the hooks in <code>/etc/mkinitcpio.conf</code> and compresses it with zstd.</p>
+</li>
+<li>
+<h3><span class="k">5.5</span>Boot it</h3>
+<div class="code"><button class="cp" type="button">Copy</button><pre><code>qemu-system-x86_64 -enable-kvm -m 256 -nographic \
+    -kernel linux-7.3.8/arch/x86/boot/bzImage \
+    -initrd initramfs.cpio.gz \
+    -append "console=ttyS0"</code></pre></div>
+<p>Quit QEMU with Ctrl-a, then x.</p>
+<p class="note"><b>A useful failure</b>booting the kernel with no initramfs ends in <code>VFS: Unable to mount root fs</code>. With no <code>/init</code> in memory, the kernel looks for a real disk, and there isn't one.</p>
+</li>
+</ol>
+</section>
+
+<section id="results">
+<div class="lab">6 · Results</div>
+<h2>The kernel reached my prompt in 0.39 seconds; on my real install the same stage takes 6.3 seconds</h2>
+<div class="fig chart" role="img" aria-label="Boot time: Arch 40.9 seconds in five stages, of which kernel and initramfs take 6.3 seconds; tiny Linux 0.39 seconds from kernel start to prompt">
+<div class="br"><span>My Arch</span><div class="bar"><i style="width:13.22%;background:var(--rule)"></i><i style="width:6.95%;background:var(--rule)"></i><i style="width:4.46%;background:var(--ink)"></i><i style="width:10.91%;background:var(--mute)"></i><i style="width:64.46%;background:var(--faint);opacity:.45"></i></div><span class="v">40.9 s</span></div>
+<div class="br"><span>Tiny Linux</span><div class="bar" style="background:none"><i style="width:.95%;min-width:3px;background:var(--ink)"></i></div><span class="v">0.39 s</span></div>
+<div class="ticks"><span></span><div><span>0</span><span>10</span><span>20</span><span>30</span><span>40 s</span></div><span></span></div>
+<ul class="legend">
+<li><i style="background:var(--rule)"></i>Firmware<b>5.4 s</b></li>
+<li><i style="background:var(--rule)"></i>Bootloader<b>2.8 s</b></li>
+<li><i style="background:var(--ink)"></i>Kernel<b>1.8 s</b></li>
+<li><i style="background:var(--mute)"></i>initramfs<b>4.5 s</b></li>
+<li><i style="background:var(--faint);opacity:.45"></i>Services and desktop<b>26.3 s</b></li>
+</ul>
+</div>
+<p class="cap"><b>Figure 7.</b> Boot time from <code>systemd-analyze</code> on the X230, against tiny Linux from kernel start to prompt, measured by its own <code>/proc/uptime</code> under QEMU with KVM. Not a fair race: Arch has a real disk to find and a desktop to start. It shows where the time goes.</p>
+
+<h3 style="margin-top:34px">The console, from kernel to prompt</h3>
+<div class="log">Linux version 7.3.8 (sniperzero@x230) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47)
+<b>Kernel command line: console=ttyS0</b>
+Memory: 248692K/261624K available (1731K kernel code, 766K rwdata, ...)
+devtmpfs: initialized
+<b>Unpacking initramfs...</b>
+serial8250: ttyS0 I/O:0x3f8 (irq = 4, base_baud = 115200) is a 16550A
+Freeing initrd memory: 1304K
+<b>Run /init as init process</b>
+            Welcome to my custom tiny Linux
+
+tiny linux: kernel 7.3.8, up 0.39s
+
+@sniperzero_tiny:~# exit
+<b>Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000000</b></div>
+<p class="cap"><b>Figure 8.</b> Excerpt from <a href="https://github.com/asinha360/tiny-linux/blob/main/boot.log">boot.log</a>. The last two lines are the PID 1 test: I typed <code>exit</code> in the shell that was PID 1, and the kernel stopped.</p>
+<p class="note" style="margin-top:18px"><b>A quirk</b>the prompt shows <code>@sniperzero_tiny</code> with no user name. There is no <code>/etc/passwd</code>, so user 0 has no name to print.</p>
+</section>
+
+<section id="arch">
+<div class="lab">7 · Compared with my Arch install</div>
+<h2>My real install runs the same layers, each one larger and automated</h2>
+<ul class="rows">
+<li><span class="k">bootloader</span><span>QEMU flags<span class="s">systemd-boot, <code>/boot/loader/entries/arch.conf</code></span></span></li>
+<li><span class="k">command line</span><span><code>console=ttyS0</code><span class="s"><code>root=UUID=... rw</code>, live in <code>/proc/cmdline</code></span></span></li>
+<li><span class="k">kernel</span><span>1.0 MB, 542 options, all built in<span class="s"><code>vmlinuz-linux</code>, about 9,650 options, 6,575 modules</span></span></li>
+<li><span class="k">initramfs</span><span>cpio by hand, gzip, 1.3 MB; it is the whole system<span class="s">mkinitcpio with <code>base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck</code>, zstd; finds and mounts the real root</span></span></li>
+<li><span class="k">PID 1</span><span>38-line script, then BusyBox sh<span class="s">systemd, in the initramfs and again on the real root</span></span></li>
+</ul>
+<p class="cap">First line: tiny Linux. Grey line: my X230. Nothing in my Arch boot is magic; each layer is one of these, with more drivers, more options and a supervisor in place of a shell.</p>
+</section>
+
+<section id="learned">
+<div class="lab">8 · What I learned</div>
+<h2>In my own words</h2>
+<ul class="learn">
+<li>The kernel is a privileged guard between programs and the real silicon. It owns the CPU, memory and devices, and every program has to ask it, through system calls, to use them. It sits above the firmware: the BIOS or UEFI that runs first and hands over, and the firmware inside the device chips.</li>
+<li>PID 1 is the first process in user space. The kernel is what makes multitasking safe, with the scheduler, virtual memory and CPU privilege levels. PID 1 starts everything else in user space, adopts orphaned processes, and must never exit. When my shell was PID 1 and I typed <code>exit</code>, the kernel panicked.</li>
+<li>Boot has two unpacking steps I used to blur together. First the bzImage decompresses itself into memory. Then the kernel unpacks the initramfs, a cpio archive the bootloader loaded, into a RAM filesystem and runs <code>/init</code> from it. On my real install that initramfs loads the drivers and mounts the real root filesystem; in this project the initramfs is the whole system.</li>
+<li>ELF is the file format for programs, shared libraries, object files and core dumps, with headers describing what's inside. At build time the linker joins compiled object files into a program; at run time the dynamic linker loads shared libraries, and the kernel uses the ELF headers to map the program into memory. My BusyBox is static, so it needs no <code>ld.so</code> and no <code>/lib</code>, which is why it runs from a bare initramfs.</li>
+</ul>
+<p class="note" style="margin-top:18px"><b>Next</b>boot the same kernel on the X230 itself from a USB stick, and add a real disk with a root filesystem to switch to.</p>
+</section>
+
+<footer>&copy; 2026 tiny linux · built by hand on a ThinkPad X230 · <a href="https://github.com/asinha360/tiny-linux">source</a></footer>
+</div>
+
+<script>
+{
+  for (const b of document.querySelectorAll('.cp')) {
+    b.addEventListener('click', async () => {
+      const t = b.nextElementSibling.textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1600);
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -4,6 +4,8 @@ A Linux system built from scratch in an hour: a kernel compiled from source with
 
 I'm turning the X230 into an Arch-native machine. Arch makes you assemble the boot layer yourself (kernel, initramfs, PID 1, bootloader), so I wanted to build each of those pieces by hand once and see what my real install does for me.
 
+For a first-principles walkthrough written for someone who has never used Linux, read the report in [`docs/index.html`](docs/index.html).
+
 The result: a 1.0 MB kernel and a 1.3 MB initramfs that reach my shell **0.39 s** after the kernel starts.
 
 ```
@@ -36,7 +38,7 @@ sudo pacman -S --needed base-devel bc cpio flex bison libelf qemu-system-x86
 ./build.sh run
 ```
 
-`build.sh` downloads Linux 7.3.8 and BusyBox 1.38.0 into `build/`, builds both, packs the initramfs and prints the sizes. `./build.sh run` boots it. Quit QEMU with **Ctrl-a, then x**. A full build takes about 10 minutes on the X230 (i5-3320M, 2 cores / 4 threads, HDD).
+`build.sh` downloads Linux 7.3.8 and BusyBox 1.38.0 into `build/`, builds both, packs the initramfs and prints the sizes. `./build.sh run` boots it. Quit QEMU with **Ctrl-a, then x**. A full build takes a few minutes on the X230's two cores, most of it the kernel.
 
 ## What's in the repo
 
