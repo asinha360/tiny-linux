@@ -1,0 +1,7 @@
+# Build outputs: kernel tree, BusyBox tree, rootfs, images
+/build/
+*.tar.xz
+*.tar.bz2
+*.cpio
+*.cpio.gz
+bzImage
