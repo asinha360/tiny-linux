@@ -1,0 +1,14 @@
+#!/bin/sh
+# PID 1: set up the psuedo-filesystems, say hello, become a shell
+
+mount -t proc           none /proc
+mount -t sysfs          none /sys
+mount -t devtmpfs       none /dev
+
+hostname tiny
+
+echo
+echo "tiny linux: kernel $(uname -r), up $(cut -d' ' -f1 /proc/uptime)s"
+echo
+
+exec setsid cttyhack /bin/sh
