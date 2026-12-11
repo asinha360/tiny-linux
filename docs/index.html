@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tiny Linux from scratch</title>
+<title>Tiny Linux</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600&family=Instrument+Sans:wght@500;600&family=JetBrains+Mono:wght@400&display=swap">
@@ -104,6 +104,7 @@ section{padding-block:44px 0}
 .learn li{padding:12px 0;border-bottom:1px solid var(--rule);text-align:justify;-webkit-hyphens:auto;hyphens:auto}
 footer{padding-block:48px;font-size:14px;color:var(--muted)}
 footer a{color:var(--muted)}
+footer p{margin:0 0 6px;text-align:left;hyphens:manual}
 @media(max-width:520px){.rows li{grid-template-columns:minmax(0,1fr);gap:2px}.stats{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:20px}.two,.map{grid-template-columns:minmax(0,1fr)}.map .lab:nth-child(2){display:none}.opts li{grid-template-columns:minmax(0,1fr);gap:0}.br,.ticks{grid-template-columns:70px minmax(0,1fr) 48px;gap:8px}}
 </style>
 </head>
@@ -126,16 +127,16 @@ footer a{color:var(--muted)}
 <section>
 <div class="lab">Figure 1 · the boot chain</div>
 <ul class="rows layers" aria-label="Boot chain, from the top layer to the hardware">
-<li><span class="k">you</span><span>Type commands at a prompt<span class="s"><code>~ #</code> here · Hyprland on my Arch</span></span></li>
-<li><span class="k">shell</span><span>Reads a command, runs the program it names<span class="s">BusyBox sh · zsh</span></span></li>
-<li class="inv"><span class="k">PID 1</span><span>The first program; starts everything else<span class="s">/init, 38 lines · systemd</span></span></li>
-<li><span class="k">initramfs</span><span>A first filesystem, unpacked into RAM<span class="s">1.3 MB, packed by hand · mkinitcpio image</span></span></li>
-<li><span class="k">kernel</span><span>Controls CPU, memory and devices<span class="s">1.0 MB, 542 options · about 9,650 options</span></span></li>
-<li><span class="k">bootloader</span><span>Loads kernel and initramfs, passes a command line<span class="s">QEMU flags · systemd-boot</span></span></li>
-<li><span class="k">firmware</span><span>First code the CPU runs, stored on a chip<span class="s">SeaBIOS · X230 BIOS</span></span></li>
-<li><span class="k">hardware</span><span>Executes instructions, nothing more<span class="s">virtual PC, 256 MB · Core i5, HDD</span></span></li>
+<li><span class="k">you</span><span>Type commands at a prompt<span class="s"><code>~ #</code> here · Arch</span></span></li>
+<li><span class="k">shell</span><span>Reads a command &amp; runs the program it names<span class="s">BusyBox sh · zsh</span></span></li>
+<li class="inv"><span class="k">PID 1</span><span>The first program that starts everything else<span class="s">/init · systemd</span></span></li>
+<li><span class="k">initramfs</span><span>A first filesystem that unpacks into RAM<span class="s">1.3 MB · mkinitcpio image</span></span></li>
+<li><span class="k">kernel</span><span>Controls CPU, memory &amp; devices<span class="s">1.0 MB, 542 options · about 9,650 options</span></span></li>
+<li><span class="k">bootloader</span><span>Loads the kernel, initramfs and then passes a command line<span class="s">QEMU flags · systemd-boot</span></span></li>
+<li><span class="k">firmware</span><span>First code the CPU runs<span class="s">SeaBIOS · X230 BIOS</span></span></li>
+<li><span class="k">hardware</span><span>Executes instructions<span class="s">virtual PC, 256 MB · Core i5, HDD</span></span></li>
 </ul>
-<p class="cap"><b>Figure 1.</b> Power starts at the bottom; each layer loads the one above and hands over. Grey lines read: this build · my Arch install. This project builds the three middle layers by hand.</p>
+<p class="cap"><b>Figure 1.</b> The process works from the bottom up. Grey lines read: tiny linux build · Arch equivalent. This project builds the bootloader, kernel and initramfs.</p>
 <div class="stats">
 <div><b>0.39 s</b>kernel start to prompt</div>
 <div><b>1.0 MB</b>kernel image</div>
@@ -150,37 +151,47 @@ footer a{color:var(--muted)}
 <li><span class="k">1</span><a href="#problem">The problem</a></li>
 <li><span class="k">2</span><a href="#goal">The goal</a></li>
 <li><span class="k">3</span><a href="#tools">The tools</a></li>
-<li><span class="k">4</span><a href="#concepts">Eight concepts, from the silicon up</a></li>
-<li><span class="k">5</span><a href="#build">The build, in five steps</a></li>
+<li><span class="k">4</span><a href="#concepts">Eight concepts</a></li>
+<li><span class="k">5</span><a href="#build">The build</a></li>
 <li><span class="k">6</span><a href="#results">Results</a></li>
-<li><span class="k">7</span><a href="#arch">Compared with my Arch install</a></li>
-<li><span class="k">8</span><a href="#learned">What I learned</a></li>
+<li><span class="k">7</span><a href="#arch">Compared with Arch</a></li>
+<li><span class="k">8</span><a href="#learned">Clarifications</a></li>
 </ul>
 </section>
 
 <section id="problem">
 <div class="lab">1 · The problem</div>
-<h2>Forty seconds pass between the power button and my desktop, and I couldn't name what runs in them</h2>
-<p>Press power on my ThinkPad and about forty seconds later a desktop appears. In between, a chain of programs runs, each one loading the next and handing over control: firmware, a bootloader, the kernel, a small temporary system in memory, and finally the first real program, which starts everything else.</p>
-<p>Arch Linux makes you assemble that chain yourself. Even so, a normal install hides most of it behind thousands of options, drivers and services. I wanted to see the chain with nothing else in the way.</p>
-<p class="note"><b>Measured</b>Firmware 5.4 s, bootloader 2.8 s, kernel 1.8 s, initramfs 4.5 s, services and desktop 26.3 s, from <code>systemd-analyze</code> on the X230.</p>
+<h2>My desktop takes 41 seconds to boot</h2>
+<p>This is slow.</p>
+<p>I wanted to dissect what occurred in that space to make it faster (aside from spending big bucks on an SSD of course).</p>
+<p>The process goes like this:</p>
+<ul class="rows">
+<li><span class="k">power</span><span>Power button connects a pin to ground; this signals power supply rails at +12V, +5V and +3.3V to activate; voltage regulators stabilize and send a "power-good" signal; logic reset state is released when power is safe.</span></li>
+<li><span class="k">reset</span><span>CPU points instruction counter to the reset vector, a fixed hard-coded address in non-volatile flash memory; CPU cache is used as temporary memory before RAM is ready.<span class="s">Firmware is usually stored in SPI NOR flash. This combines NOR memory cell architecture, which supports execute-in-place operations, with a serial peripheral interface bus that connects the CPU to small peripheral chips.</span></span></li>
+<li><span class="k">firmware</span><span>Firmware does the following -&gt; reads the serial presence detect data (a small chip on each RAM stick that describes its size &amp; timings) + initializes the memory controller from it + trains signal timing; maps usable physical memory; Power-On Self Test (POST) checks core hardware &amp; initializes buses + tests graphic output; checks for configured boot devices and loads a bootloader into RAM.<span class="s">5.4 s, with reset</span></span></li>
+<li><span class="k">bootloader</span><span>Reads OS kernel image &amp; loads initramfs into RAM + jumps to kernel entry point.<span class="s">2.8 s</span></span></li>
+<li><span class="k">kernel</span><span>Switches CPU into full 64-bit mode (UEFI firmware may already have done this); sets up virtual memory, page tables, interrupt handling, schedulers and device drivers; mounts rootfs and starts the first user-space process (systemd).<span class="s">1.8 s kernel + 4.5 s initramfs</span></span></li>
+<li><span class="k">user space</span><span>systemd launches background daemons and everything else; a display server finally brings up the GUI.<span class="s">26.3 s</span></span></li>
+</ul>
+<p class="note" style="margin-top:14px"><b>Measured</b>times are from <code>systemd-analyze</code> on the X230, 40.9 s in all.</p>
+<p>So what is the least that has to run before I get a prompt?</p>
 </section>
 
 <section id="goal">
 <div class="lab">2 · The goal</div>
-<h2>Build the smallest Linux that boots to a prompt, and be able to explain every piece</h2>
-<p>I gave myself about an hour and built everything from source, borrowing nothing from my installed system. It counts as done when:</p>
+<h2>Build the smallest Linux that boots to a prompt</h2>
+<p>The steps to a working prompt:</p>
 <ul class="rows">
 <li><span class="k">boots</span><span>A virtual PC reaches a shell prompt running my own startup program.</span></li>
-<li><span class="k">reproduces</span><span>One command, <code>./build.sh</code>, rebuilds everything from downloaded source.</span></li>
-<li><span class="k">maps</span><span>Each piece lines up with the same piece in my real Arch install.</span></li>
+<li><span class="k">reproduces</span><span><code>./build.sh</code>, rebuilds everything from downloaded source.</span></li>
+<li><span class="k">maps</span><span>Each piece lines up with the same piece in my real install.</span></li>
 </ul>
-<p class="note" style="margin-top:14px"><b>Constraint</b>Everything boots inside QEMU. My real bootloader, <code>/boot</code> and installed packages stay untouched.</p>
+<p class="note" style="margin-top:14px"><b>Constraint</b>Everything boots inside QEMU, so my real bootloader, <code>/boot</code> and installed packages are never touched.</p>
 </section>
 
 <section id="tools">
 <div class="lab">3 · The tools</div>
-<h2>Seven tools, all ordinary Arch packages or downloads</h2>
+<h2>Ordinary Arch packages or downloads</h2>
 <ul class="rows">
 <li><span class="k">Linux 7.3.8</span><span>The kernel's source code, in C<span class="s">compiled into my 1 MB kernel</span></span></li>
 <li><span class="k">GCC, make</span><span>A compiler and a build runner<span class="s">turning source into machine code</span></span></li>
@@ -190,75 +201,74 @@ footer a{color:var(--muted)}
 <li><span class="k">QEMU + KVM</span><span>A virtual PC; KVM lets it run on the real CPU<span class="s">booting safely, away from my real install</span></span></li>
 <li><span class="k">script</span><span>Records a terminal session to a file<span class="s">capturing the boot log</span></span></li>
 </ul>
-<p class="note" style="margin-top:14px"><b>Installed</b><code>bc</code> and <code>qemu-system-x86</code>. The rest were already on the X230.</p>
+<p class="note" style="margin-top:14px"><b>Installed</b><code>bc</code> and <code>qemu-system-x86</code>.</p>
 </section>
 
 <section id="concepts">
 <div class="lab">4 · The concepts</div>
-<h2>Eight ideas explain the whole boot, starting from the silicon</h2>
-<p>Each idea builds on the one before it, and section&nbsp;5 uses all eight.</p>
+<h2>Eight ideas</h2>
 
 <div class="sub">
-<h3><span class="k">4.1</span>Hardware runs instructions; firmware is the first program it runs</h3>
-<div class="def"><b>Firmware</b>software stored on a chip on the hardware itself. It is the first code the CPU runs.</div>
-<p>A CPU does one thing: fetch the next instruction from memory and execute it. It knows nothing about files or programs. When power comes on, it starts executing firmware from a chip on the motherboard (the BIOS or UEFI; in QEMU, SeaBIOS). Firmware checks the hardware, then finds and loads the next program: the bootloader. Disk controllers and network cards carry small firmware of their own.</p>
+<h3><span class="k">4.1</span>Firmware is the first program to run</h3>
+<div class="def"><b>Firmware</b>software stored on a chip on the hardware itself.</div>
+<p>A CPU does exactly one thing: fetch the next instruction from memory and execute it. It has no idea what a file or a program is. So what does it run when the power comes on? Firmware, from a chip on the motherboard (the BIOS or UEFI; in QEMU, SeaBIOS). Firmware checks the hardware, then finds the next program in the chain, the bootloader, and loads it. Disk controllers &amp; network cards carry small firmware of their own too.</p>
 </div>
 
 <div class="sub">
-<h3><span class="k">4.2</span>The kernel is the one program with full control</h3>
-<div class="def"><b>Kernel</b>the program that runs with full control of the CPU, memory and devices. Every other program has to ask it.</div>
-<p>The CPU has privilege levels. The kernel runs at the top one; every other program runs at a restricted level where it can't touch hardware or another program's memory. To read a file or print a character, a program makes a system call, a request the kernel carries out for it. The kernel's scheduler shares the CPU between programs, and its virtual memory gives each one a private address space. Together they let many programs run at once without corrupting each other's memory.</p>
+<h3><span class="k">4.2</span>The kernel has full control</h3>
+<div class="def"><b>Kernel</b>the program that runs with full control of the CPU, memory and devices.</div>
+<p>The CPU has privilege levels. The kernel runs at the highest one; every other program runs at a restricted level where it can't touch the hardware or another program's memory. If a program wants to read a file or print a character, it has to make a system call (a request the kernel carries out on its behalf). The scheduler shares the CPU between programs, and virtual memory gives each one a private address space. Together they let many programs run at once without corrupting each other's memory.</p>
 <div class="fig stack">
 <div>User space <span>· sh, ls, mount, /init</span></div>
 <div class="sys">system calls: open, read, write, mount, fork, execve</div>
 <div class="inv">Kernel <span>· scheduler, memory, filesystems, drivers</span></div>
 <div>Hardware <span>· CPU, RAM, serial port, disk</span></div>
 </div>
-<p class="cap"><b>Figure 2.</b> The privilege boundary. Programs reach the hardware only through system calls.</p>
+<p class="cap"><b>Figure 2.</b> The privilege boundary. Programs only reach the hardware through system calls.</p>
 </div>
 
 <div class="sub">
-<h3><span class="k">4.3</span>A program is an ELF file; a running program is a process</h3>
-<div class="def"><b>ELF</b>Executable and Linkable Format, the file format of Linux programs: headers that say where code and data belong in memory, then the code itself.</div>
-<div class="def"><b>Process</b>a running program, with its own memory, open files and an ID number, the PID.</div>
-<p>To start a program, the kernel reads its ELF headers, maps the code into memory and jumps to its first instruction. A text file that starts with <code>#!</code> is handled differently: the kernel runs the interpreter named on that line, such as <code>/bin/sh</code>, and passes the file to it. The kernel only understands these formats if it is built with them, which is why two of my kernel options are <code>BINFMT_ELF</code> and <code>BINFMT_SCRIPT</code>.</p>
+<h3><span class="k">4.3</span>Programs are ELF files</h3>
+<div class="def"><b>ELF</b>Executable and Linkable Format, the file format of Linux programs: headers that say where code and data go in memory, then the code itself.</div>
+<div class="def"><b>Process</b>a running program, with its own memory, open files &amp; an ID number (the PID).</div>
+<p>To start a program, the kernel reads its ELF headers, maps the code into memory and jumps to the first instruction. A text file that starts with <code>#!</code> is handled differently: the kernel runs the interpreter named on that line, such as <code>/bin/sh</code>, and hands it the file. The kernel only understands these formats if it's built with them, which is why two of my kernel options are <code>BINFMT_ELF</code> and <code>BINFMT_SCRIPT</code>.</p>
 </div>
 
 <div class="sub">
-<h3><span class="k">4.4</span>PID 1 is the first process, and it must never exit</h3>
+<h3><span class="k">4.4</span>PID 1 must never exit</h3>
 <div class="def"><b>PID 1</b>the first process the kernel starts. Every other user process descends from it.</div>
-<p>The kernel starts exactly one program. Everything else in user space is started by that program or by its children. PID 1 also adopts any process whose parent dies. If PID 1 itself exits, the kernel has nothing left to run and stops with a panic. I tested that on purpose (section&nbsp;6).</p>
+<p>The kernel starts exactly one program. Everything else in user space is started by that program or by its children. PID 1 also adopts any process whose parent dies. So what happens if PID 1 itself exits? The kernel has nothing left to run and stops with a panic. I tested this on purpose (section 6).</p>
 <div class="fig tree">PID 1   /bin/sh         <i>my /init, replaced by the shell</i>
   └─ sh             <i>the heartbeat loop</i>
        └─ sleep 5
 PID 2   [kthreadd]      <i>kernel threads, in brackets</i>
   └─ [kworker/0:0] ...</div>
-<p class="cap"><b>Figure 3.</b> The process tree inside my system, simplified from <code>ps</code>. On Arch, PID 1 is systemd; my X230 runs about 200 processes at idle.</p>
+<p class="cap"><b>Figure 3.</b> The process tree inside my system, simplified from <code>ps</code>. On Arch, PID 1 is systemd &amp; my X230 runs about 200 processes at idle.</p>
 </div>
 
 <div class="sub">
 <h3><span class="k">4.5</span>Linux presents almost everything as files</h3>
 <div class="def"><b>Filesystem</b>a way of presenting data as a tree of folders and files.</div>
-<p>Some filesystems live on a disk. Others are generated by the kernel on the spot and exist only while you look at them. My <code>/init</code> mounts three of these: <code>/proc</code> for processes and kernel settings (<code>/proc/cmdline</code> is the kernel command line), <code>/sys</code> for devices and drivers, and <code>/dev</code> for device files such as <code>/dev/ttyS0</code>, the serial port my console runs on.</p>
+<p>Some filesystems live on a disk. Others are generated by the kernel on the spot and only exist while you look at them. My <code>/init</code> mounts three of these: <code>/proc</code> for processes and kernel settings (<code>/proc/cmdline</code> is the kernel command line), <code>/sys</code> for devices &amp; drivers, and <code>/dev</code> for device files such as <code>/dev/ttyS0</code>, the serial port my console runs on.</p>
 </div>
 
 <div class="sub">
-<h3><span class="k">4.6</span>The initramfs is a first filesystem, unpacked into RAM</h3>
+<h3><span class="k">4.6</span>The initramfs is the first filesystem</h3>
 <div class="def"><b>initramfs</b>an archive the bootloader loads next to the kernel. The kernel unpacks it into memory, uses it as its first filesystem and runs <code>/init</code> from it.</div>
-<p>At boot the kernel has no disk drivers loaded, so it can't read a disk yet. It needs a first filesystem from somewhere else. The initramfs solves that: a <code>cpio</code> archive, carried in memory. On Arch it is a small toolbox whose job is to load disk drivers, find the real root filesystem, mount it and hand over. In my build the initramfs is the whole system.</p>
+<p>At boot the kernel has no disk drivers loaded, so it can't read a disk yet. Its first filesystem has to come from somewhere else. The initramfs solves this: a <code>cpio</code> archive carried in memory. On Arch it's a small toolbox whose only job is to load disk drivers, find the real root filesystem, mount it and hand over. In my build, the initramfs is the whole system.</p>
 <div class="fig tree">initramfs.cpio.gz   <i>1.3 MB</i>
 ├─ init           <i>my PID 1, a shell script</i>
 ├─ bin/           <i>busybox + 94 links: sh, ls, mount ...</i>
 ├─ sbin/ usr/     <i>more links to busybox</i>
 ├─ proc/ sys/     <i>empty, mounted by /init</i>
 └─ dev/           <i>empty, the kernel fills it</i></div>
-<p class="cap"><b>Figure 4.</b> Everything in my system, in one archive.</p>
+<p class="cap"><b>Figure 4.</b> Everything in my system.</p>
 </div>
 
 <div class="sub">
-<h3><span class="k">4.7</span>Linking joins code together; static linking needs nothing at run time</h3>
+<h3><span class="k">4.7</span>Static programs need no libraries</h3>
 <div class="def"><b>Linker</b>at build time, <code>ld</code> joins compiled pieces of code into one program. At run time, the dynamic linker <code>ld.so</code> loads the shared libraries a program needs.</div>
-<p>Most Linux programs are dynamically linked: they rely on shared libraries in <code>/lib</code>, loaded when they start. My initramfs has no <code>/lib</code> and no <code>ld.so</code>, so a dynamic program would fail with a confusing "not found" even though the file exists. I built BusyBox static, which copies the library code it needs into the binary.</p>
+<p>Most Linux programs are dynamically linked: they rely on shared libraries in <code>/lib</code>, loaded when they start. My initramfs has no <code>/lib</code> and no <code>ld.so</code>, so a dynamic program would fail with a confusing "not found" even though the file exists. BusyBox is static, which copies the library code it needs into the binary.</p>
 <div class="fig two">
 <div class="box"><div class="lab">Dynamic</div><ol><li>Kernel loads the program</li><li>Kernel starts <code>ld.so</code></li><li><code>ld.so</code> loads <code>libc.so</code> from <code>/lib</code></li><li>Program runs</li></ol></div>
 <div class="box on"><div class="lab">Static, as in my build</div><ol><li>Kernel loads the program</li><li>Program runs, libraries included</li></ol></div>
@@ -268,8 +278,8 @@ PID 2   [kthreadd]      <i>kernel threads, in brackets</i>
 
 <div class="sub">
 <h3><span class="k">4.8</span>The bootloader loads two files and passes one line of text</h3>
-<div class="def"><b>Kernel command line</b>a line of text the bootloader passes to the kernel, like arguments to a program. The kernel reads some of it and passes the rest to PID 1.</div>
-<p>A bootloader has a small job: load the kernel and the initramfs into memory, hand the kernel its command line, and jump to it. On my X230 that is systemd-boot, configured by a three-line file. In this project QEMU plays the bootloader, and its flags map line for line.</p>
+<div class="def"><b>Kernel command line</b>a line of text the bootloader passes to the kernel, like arguments to a program. The kernel reads what it needs and passes the rest to PID 1.</div>
+<p>A bootloader has a small job: load the kernel &amp; initramfs into memory, hand the kernel its command line, then jump to it. On my X230 that's systemd-boot, configured by a three-line file. In this project QEMU plays the bootloader, and its flags map onto that file line for line.</p>
 <div class="fig map">
 <div class="lab">systemd-boot, arch.conf</div><div class="lab">QEMU, this build</div>
 <span>linux /vmlinuz-linux</span><span>-kernel bzImage</span>
@@ -283,11 +293,11 @@ PID 2   [kthreadd]      <i>kernel threads, in brackets</i>
 
 <section id="build">
 <div class="lab">5 · The build</div>
-<h2>Five steps, each one producing a layer of figure 1</h2>
-<p>I typed these on the X230 in <code>~/projects/tiny-linux-build</code>. The repository's <code>build.sh</code> runs the same steps in one go.</p>
+<h2>Five steps</h2>
+<p>I ran these on the X230, in <code>~/projects/tiny-linux-build</code>. The repository's <code>build.sh</code> does the same steps in one go.</p>
 <ol class="steps">
 <li>
-<h3><span class="k">5.1</span>Compile a kernel with almost nothing in it</h3>
+<h3><span class="k">5.1</span>Compile a minimal kernel</h3>
 <p><code>make tinyconfig</code> turns off nearly every option, to the point where the kernel can't even print. I add back twelve, kept in <code>config/tiny-qemu.config</code>:</p>
 <ul class="opts">
 <li><code>64BIT</code><span>tinyconfig defaults to 32-bit on x86</span></li>
@@ -304,8 +314,8 @@ make -j4 bzImage</code></pre></div>
 <p class="note"><b>On Arch</b>the <code>linux</code> package is the same source with about 9,650 options set, most of them built as 6,575 loadable modules.</p>
 </li>
 <li>
-<h3><span class="k">5.2</span>Build every command as one static program</h3>
-<p>BusyBox picks which command to act as from the name it was started under, so <code>/bin/ls</code> is just a link to <code>busybox</code>. One <code>sed</code> turns on static linking and turns off <code>tc</code>, which doesn't compile against recent kernel headers.</p>
+<h3><span class="k">5.2</span>Build a static BusyBox</h3>
+<p>BusyBox decides which command to act as from the name it was started under, so <code>/bin/ls</code> is just a link to <code>busybox</code>. One <code>sed</code> turns on static linking and turns off <code>tc</code>, which doesn't compile against recent kernel headers.</p>
 <div class="code"><button class="cp" type="button">Copy</button><pre><code>make defconfig
 sed -i -e 's/^# CONFIG_STATIC is not set/CONFIG_STATIC=y/' \
        -e 's/^CONFIG_TC=y/# CONFIG_TC is not set/' .config
@@ -314,7 +324,7 @@ make CONFIG_PREFIX=../rootfs install</code></pre></div>
 </li>
 <li>
 <h3><span class="k">5.3</span>Write PID 1</h3>
-<p>Mount the three generated filesystems, name the machine, print a banner, start one small background "service", then become the shell. <code>exec</code> replaces the script with the shell, so the shell becomes PID 1. <code>setsid cttyhack</code> gives it a proper terminal so Ctrl-C works.</p>
+<p>The script goes like this -&gt; mount the three generated filesystems; name the machine; print a banner; start one small background "service"; then become the shell. <code>exec</code> replaces the script with the shell, so the shell becomes PID 1. <code>setsid cttyhack</code> gives it a proper terminal, so Ctrl-C works.</p>
 <div class="code"><button class="cp" type="button">Copy</button><pre><code>#!/bin/sh
 # PID 1: set up the pseudo-filesystems, say hello, become a shell
 
@@ -353,7 +363,7 @@ mount -t tmpfs tmpfs /tmp
 (while true; do date &gt; /tmp/heartbeat; sleep 5; done) &amp;
 
 exec setsid cttyhack /bin/sh</code></pre></div>
-<p class="note"><b>On Arch</b>PID 1 is systemd. It does these same mounts first, then starts and supervises the system's services: 43 loaded on my X230, 17 running at idle, each one a child like my heartbeat loop.</p>
+<p class="note"><b>On Arch</b>PID 1 is systemd. It does the same mounts first, then starts and supervises the system's services: 43 loaded on my X230, 17 running at idle, each one a child just like my heartbeat loop.</p>
 </li>
 <li>
 <h3><span class="k">5.4</span>Pack the folder into an initramfs</h3>
@@ -369,14 +379,14 @@ find . -print0 | cpio --null -o -H newc --owner=0:0 | gzip &gt; ../initramfs.cpi
     -initrd initramfs.cpio.gz \
     -append "console=ttyS0"</code></pre></div>
 <p>Quit QEMU with Ctrl-a, then x.</p>
-<p class="note"><b>A useful failure</b>booting the kernel with no initramfs ends in <code>VFS: Unable to mount root fs</code>. With no <code>/init</code> in memory, the kernel looks for a real disk, and there isn't one.</p>
+<p class="note"><b>A useful failure</b>booting the kernel without an initramfs ends in <code>VFS: Unable to mount root fs</code>. With no <code>/init</code> in memory, the kernel goes looking for a real disk, and there isn't one.</p>
 </li>
 </ol>
 </section>
 
 <section id="results">
 <div class="lab">6 · Results</div>
-<h2>The kernel reached my prompt in 0.39 seconds; on my real install the same stage takes 6.3 seconds</h2>
+<h2>Tiny Linux boots in 0.39 seconds</h2>
 <div class="fig chart" role="img" aria-label="Boot time: Arch 40.9 seconds in five stages, of which kernel and initramfs take 6.3 seconds; tiny Linux 0.39 seconds from kernel start to prompt">
 <div class="br"><span>My Arch</span><div class="bar"><i style="width:13.22%;background:var(--faint)"></i><i style="width:6.95%;background:var(--faint)"></i><i style="width:4.46%;background:var(--ink)"></i><i style="width:10.91%;background:var(--muted)"></i><i style="width:64.46%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--faint);border-radius:0 4px 4px 0;border-right:0"></i></div><span class="v">40.9 s</span></div>
 <div class="br"><span>Tiny Linux</span><div class="bar" style="background:none"><i style="width:.95%;min-width:4px;background:var(--burn)"></i></div><span class="v">0.39 s</span></div>
@@ -389,9 +399,9 @@ find . -print0 | cpio --null -o -H newc --owner=0:0 | gzip &gt; ../initramfs.cpi
 <li><i style="background:var(--sheet);outline:1px solid var(--faint)"></i>Services and desktop<b>26.3 s</b></li>
 </ul>
 </div>
-<p class="cap"><b>Figure 7.</b> Boot time from <code>systemd-analyze</code> on the X230, against tiny Linux from kernel start to prompt, measured by its own <code>/proc/uptime</code> under QEMU with KVM. Arch also has a real disk to find and a desktop to start; the chart shows where each system spends its time.</p>
+<p class="cap"><b>Figure 7.</b> Boot time from <code>systemd-analyze</code> on the X230, against tiny Linux from kernel start to prompt (measured by its own <code>/proc/uptime</code> under QEMU with KVM). This isn't a fair race: Arch also has a real disk to find and a desktop to start. The chart shows where each system spends its time.</p>
 
-<h3 style="margin-top:34px">The console, from kernel to prompt</h3>
+<h3 style="margin-top:34px">The boot console</h3>
 <div class="log">Linux version 7.3.8 (sniperzero@x230) (gcc (GCC) 16.2.1 20260810, GNU ld (GNU Binutils) 2.47)
 <b>Kernel command line: console=ttyS0</b>
 Memory: 248692K/261624K available (1731K kernel code, 766K rwdata, ...)
@@ -407,12 +417,12 @@ tiny linux: kernel 7.3.8, up 0.39s
 @sniperzero_tiny:~# exit
 <b>Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000000</b></div>
 <p class="cap"><b>Figure 8.</b> Excerpt from <a href="https://github.com/asinha360/tiny-linux/blob/main/boot.log">boot.log</a>. The last two lines are the PID 1 test: I typed <code>exit</code> in the shell that was PID 1, and the kernel stopped.</p>
-<p class="note" style="margin-top:18px"><b>A quirk</b>the prompt shows <code>@sniperzero_tiny</code> with no user name. There is no <code>/etc/passwd</code>, so user 0 has no name to print.</p>
+<p class="note" style="margin-top:18px"><b>A quirk</b>the prompt shows <code>@sniperzero_tiny</code> with no user name. There's no <code>/etc/passwd</code>, so user 0 has no name to print.</p>
 </section>
 
 <section id="arch">
-<div class="lab">7 · Compared with my Arch install</div>
-<h2>My real install runs the same layers, each one larger and automated</h2>
+<div class="lab">7 · Compared with Arch</div>
+<h2>My real install runs the same layers</h2>
 <ul class="rows">
 <li><span class="k">bootloader</span><span>QEMU flags<span class="s">systemd-boot, <code>/boot/loader/entries/arch.conf</code></span></span></li>
 <li><span class="k">command line</span><span><code>console=ttyS0</code><span class="s"><code>root=UUID=... rw</code>, live in <code>/proc/cmdline</code></span></span></li>
@@ -420,22 +430,25 @@ tiny linux: kernel 7.3.8, up 0.39s
 <li><span class="k">initramfs</span><span>cpio by hand, gzip, 1.3 MB; it is the whole system<span class="s">mkinitcpio with <code>base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck</code>, zstd; finds and mounts the real root</span></span></li>
 <li><span class="k">PID 1</span><span>38-line script, then BusyBox sh<span class="s">systemd, in the initramfs and again on the real root</span></span></li>
 </ul>
-<p class="cap">First line: tiny Linux. Grey line: my X230. Each layer of my Arch boot is one of these, with more drivers, more options and a supervisor in place of a shell.</p>
+<p class="cap">First line: tiny Linux. Grey line: my X230. Every layer of my Arch boot is one of these, with more drivers, more options &amp; a supervisor in place of a shell.</p>
 </section>
 
 <section id="learned">
-<div class="lab">8 · What I learned</div>
-<h2>In my own words</h2>
-<ul class="learn">
-<li>The kernel is a privileged guard between programs and the real silicon. It owns the CPU, memory and devices, and every program has to ask it, through system calls, to use them. It sits above the firmware: the BIOS or UEFI that runs first and hands over, and the firmware inside the device chips.</li>
-<li>PID 1 is the first process in user space. The kernel is what makes multitasking safe, with the scheduler, virtual memory and CPU privilege levels. PID 1 starts everything else in user space, adopts orphaned processes, and must never exit. When my shell was PID 1 and I typed <code>exit</code>, the kernel panicked.</li>
-<li>Boot has two unpacking steps I used to blur together. First the bzImage decompresses itself into memory. Then the kernel unpacks the initramfs, a cpio archive the bootloader loaded, into a RAM filesystem and runs <code>/init</code> from it. On my real install that initramfs loads the drivers and mounts the real root filesystem; in this project the initramfs is the whole system.</li>
-<li>ELF is the file format for programs, shared libraries, object files and core dumps, with headers describing what's inside. At build time the linker joins compiled object files into a program; at run time the dynamic linker loads shared libraries, and the kernel uses the ELF headers to map the program into memory. My BusyBox is static, so it needs no <code>ld.so</code> and no <code>/lib</code>, which is why it runs from a bare initramfs.</li>
+<div class="lab">8 · Clarifications</div>
+<h2>Clarifications this project produced</h2>
+<p>I went in with most of these wrong or blurred together.</p>
+<p>Here is what I understand now, with what I thought before in grey:</p>
+<ul class="rows">
+<li><span class="k">kernel</span><span>A privileged guard over the processes &amp; resources that use real silicon real estate. Programs ask it for the CPU, memory &amp; devices through system calls. It sits one layer above the firmware: the BIOS or UEFI that runs first, and the firmware inside the hardware chips.</span></li>
+<li><span class="k">PID 1</span><span>The first process in user space. It starts everything else, adopts orphaned processes and must never exit; when my shell was PID 1 and I typed <code>exit</code>, the kernel panicked.<span class="s">I thought PID 1 makes multitasking safe. The kernel does, with its scheduler, virtual memory &amp; CPU privilege levels.</span></span></li>
+<li><span class="k">unpacking</span><span>Two separate steps: the kernel image (bzImage) decompresses itself into memory, then the kernel unpacks the initramfs into a RAM-based filesystem and runs <code>/init</code> from it.<span class="s">I had these blurred into one. On my real install the initramfs loads drivers and mounts the real root; here it is the whole system.</span></span></li>
+<li><span class="k">ELF &amp; linking</span><span>ELF is the file format for programs, libraries, object files &amp; core dumps, with headers that describe what's inside. The linker combines object files into a program at build time; at run time the dynamic linker loads shared libraries, and the kernel maps the program into memory from its ELF headers.<span class="s">I thought the linker compiles programs at run time. It doesn't compile anything. My static BusyBox needs no <code>ld.so</code> and no <code>/lib</code>, which is why it runs from a bare initramfs.</span></span></li>
 </ul>
-<p class="note" style="margin-top:18px"><b>Next</b>boot the same kernel on the X230 itself from a USB stick, and add a real disk with a root filesystem to switch to.</p>
+<p class="note" style="margin-top:18px"><b>Next</b>boot the same kernel on the X230 itself from a USB stick, then add a real disk with a root filesystem to switch to.</p>
 </section>
 
-<footer>&copy; 2026 tiny linux · built by hand on a ThinkPad X230 · <a href="https://github.com/asinha360/tiny-linux">source</a></footer>
+<footer><p>&copy; 2026 tiny linux · <a href="https://github.com/asinha360/tiny-linux">source</a></p>
+<p>This report was written in collaboration with Opus 5.5 High Auto for learning &amp; troubleshooting.</p></footer>
 </div>
 
 <script>
