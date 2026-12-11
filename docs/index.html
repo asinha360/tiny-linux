@@ -444,7 +444,6 @@ tiny linux: kernel 7.3.8, up 0.39s
 <li><span class="k">unpacking</span><span>Two separate steps: the kernel image (bzImage) decompresses itself into memory, then the kernel unpacks the initramfs into a RAM-based filesystem and runs <code>/init</code> from it.<span class="s">I had these blurred into one. On my real install the initramfs loads drivers and mounts the real root; here it is the whole system.</span></span></li>
 <li><span class="k">ELF &amp; linking</span><span>ELF is the file format for programs, libraries, object files &amp; core dumps, with headers that describe what's inside. The linker combines object files into a program at build time; at run time the dynamic linker loads shared libraries, and the kernel maps the program into memory from its ELF headers.<span class="s">I thought the linker compiles programs at run time. It doesn't compile anything. My static BusyBox needs no <code>ld.so</code> and no <code>/lib</code>, which is why it runs from a bare initramfs.</span></span></li>
 </ul>
-<p class="note" style="margin-top:18px"><b>Next</b>boot the same kernel on the X230 itself from a USB stick, then add a real disk with a root filesystem to switch to.</p>
 </section>
 
 <footer><p>&copy; 2026 tiny linux · <a href="https://github.com/asinha360/tiny-linux">source</a></p>

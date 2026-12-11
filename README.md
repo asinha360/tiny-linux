@@ -1,12 +1,12 @@
 # tiny-linux
 
-A Linux system built from scratch in an hour: a kernel compiled from source with a minimal config, a static BusyBox, a hand-written `/init`, packed into an initramfs and booted in QEMU on my ThinkPad X230 (Arch Linux).
+I built a working Linux system from four pieces: a 1 MB kernel, one program that acts as about 400 commands, a 38-line startup script and an archive to carry them. It boots to a prompt in 0.39 seconds.
 
-I'm turning the X230 into an Arch-native machine. Arch makes you assemble the boot layer yourself (kernel, initramfs, PID 1, bootloader), so I wanted to build each of those pieces by hand once and see what my real install does for me.
+My desktop takes 41 seconds to boot. This is slow. I wanted to dissect what occurred in that space to make it faster (aside from spending big bucks on an SSD of course).
 
-For a first-principles walkthrough written for someone who has never used Linux, read the report in [`docs/index.html`](docs/index.html).
+So I built the smallest Linux that boots to a prompt, from source, inside QEMU on my ThinkPad X230 (Arch Linux).
 
-The kernel is 1.0 MB, the initramfs is 1.3 MB, and my shell comes up 0.39 s after the kernel starts.
+The report in [`docs/index.html`](docs/index.html) explains every piece from first principles.
 
 ```
                _
@@ -22,7 +22,7 @@ tiny linux: kernel 7.3.8, up 0.39s
 @sniperzero_tiny:~#
 ```
 
-## Build and run
+## Build
 
 On Arch:
 
@@ -40,7 +40,7 @@ sudo pacman -S --needed base-devel bc cpio flex bison libelf qemu-system-x86
 
 `build.sh` downloads Linux 7.3.8 and BusyBox 1.38.0 into `build/`, builds both, packs the initramfs and prints the sizes. `./build.sh run` boots it. Quit QEMU with Ctrl-a, then x. A full build takes a few minutes on the X230's two cores, most of it the kernel.
 
-## What's in the repo
+## Files
 
 | File | What it is |
 |---|---|
@@ -51,7 +51,7 @@ sudo pacman -S --needed base-devel bc cpio flex bison libelf qemu-system-x86
 
 Build outputs (kernel tree, BusyBox, rootfs, images) go in `build/` and are ignored by git.
 
-## The boot flow
+## Boot flow
 
 ```mermaid
 flowchart TD
@@ -64,11 +64,11 @@ flowchart TD
     G -- "exit" --> H["Kernel panic: Attempted to kill init!"]
 ```
 
-## Step by step
+## Steps
 
-### 1. Kernel: `make tinyconfig` plus 12 options
+### 1. Minimal kernel
 
-`tinyconfig` switches off almost everything, to the point where the kernel can't even print. I added back only what this boot needs:
+`make tinyconfig` switches off almost everything. The kernel can't even print. I added back 12 options, only what this boot needs:
 
 | Option | Why |
 |---|---|
@@ -88,11 +88,11 @@ make -j4 bzImage
 
 `merge_config.sh` lays the fragment over `.config`, and `olddefconfig` gives defaults to options that only became visible because of it. The result, `arch/x86/boot/bzImage`, is 1.0 MB with about 540 options set.
 
-Before adding an initramfs I booted the bare kernel. It ended in `VFS: Unable to mount root fs`: with no `/init` in RAM, the kernel tries to mount a real disk from `root=`, and there isn't one.
+A useful failure: I booted the bare kernel before adding an initramfs. It ended in `VFS: Unable to mount root fs`. With no `/init` in RAM, the kernel tries to mount a real disk from `root=`, and there isn't one.
 
-### 2. A static BusyBox
+### 2. Static BusyBox
 
-The kernel runs exactly one program, so that program needs tools. BusyBox is one binary that acts as about 400 commands, choosing by `argv[0]`; `/bin/ls` is just a symlink to it. It's linked statically because my initramfs has no `/lib` and no `ld-linux.so`, and a dynamic binary would fail with a confusing "not found".
+The kernel runs exactly one program. That program needs tools. BusyBox is one binary that acts as about 400 commands, choosing by `argv[0]`, so `/bin/ls` is just a symlink to it. It's linked statically because my initramfs has no `/lib` and no `ld-linux.so`. A dynamic binary would fail with a confusing "not found".
 
 ```bash
 make defconfig
@@ -104,9 +104,9 @@ make CONFIG_PREFIX=../rootfs install
 
 `tc` is turned off because it doesn't compile against recent kernel headers. The binary is 2.5 MB.
 
-### 3. `/init`, my PID 1
+### 3. PID 1
 
-See [`init`](init). It:
+My PID 1 is [`init`](init), a shell script. It goes like this ->
 
 - mounts `/proc`, `/sys` and `/dev` (devtmpfs, so the kernel creates the device nodes itself),
 - sets the hostname and prints my banner,
@@ -115,7 +115,7 @@ See [`init`](init). It:
 
 The prompt shows `@sniperzero_tiny` with no user name. There's no `/etc/passwd`, so uid 0 has no name to show.
 
-### 4. Pack the initramfs
+### 4. initramfs
 
 ```bash
 cd rootfs
@@ -133,7 +133,7 @@ qemu-system-x86_64 -enable-kvm -m 256 -nographic \
     -append "console=ttyS0"
 ```
 
-### 6. What happens when PID 1 exits
+### 6. PID 1 exits
 
 Typing `exit` in the shell ends PID 1:
 
@@ -143,9 +143,9 @@ Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000000
 ---[ end Kernel panic - not syncing: Attempted to kill init! exitcode=0x00000000 ]---
 ```
 
-The kernel has nothing left to run. That's why systemd never exits, and why a crash in a real initramfs's `/init` panics the machine instead of returning to a prompt.
+The kernel has nothing left to run. This is why systemd never exits. A crash in a real initramfs's `/init` panics the machine for the same reason.
 
-## Compared with my real Arch install
+## Compared with Arch
 
 | | tiny-linux | My X230 (Arch) |
 |---|---|---|
@@ -155,16 +155,21 @@ The kernel has nothing left to run. That's why systemd never exits, and why a cr
 | initramfs | `cpio` by hand, gzip, 1.3 MB | built by `mkinitcpio` from `HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block filesystems fsck)`, zstd |
 | initramfs job | the whole system | load disk drivers, find root, mount it, switch to it |
 | PID 1 | a 38-line shell script, then BusyBox `sh` | systemd, in the initramfs and again on the real root |
-| Time | 0.39 s from kernel start to shell (KVM) | 1.8 s kernel + 4.5 s initrd + 26.3 s userspace (`systemd-analyze`, on an HDD) |
+| Time | 0.39 s from kernel start to shell (KVM) | 40.9 s: 5.4 s firmware + 2.8 s bootloader + 1.8 s kernel + 4.5 s initrd + 26.3 s userspace (`systemd-analyze`, on an HDD) |
 
-The timings aren't a fair race. My real install has to find a disk, load drivers and start a desktop. They still show where the time goes: the kernel itself takes 1.8 s of the 40.9.
+This isn't a fair race. My real install has to find a disk, load drivers and start a desktop. The numbers still show where the time goes. The kernel itself takes 1.8 s of the 40.9.
 
-## What I learned
+## Clarifications
 
-- The kernel is a privileged guard between programs and the real silicon. It owns the CPU, memory and devices, and every program has to ask it, through system calls, to use them. It sits above the firmware (the BIOS/UEFI that runs first and hands over, and the firmware inside the device chips).
-- PID 1 is the first process in user space. The kernel is what makes multitasking safe, with the scheduler, virtual memory and CPU privilege levels. PID 1 starts everything else in user space, adopts orphaned processes, and must never exit. When my shell was PID 1 and I typed `exit`, the kernel panicked.
-- Boot has two unpacking steps I used to blur together. First the bzImage decompresses itself into memory. Then the kernel unpacks the initramfs, a cpio archive the bootloader loaded, into a RAM filesystem and runs `/init` from it. On my real install that initramfs loads the drivers and mounts the real root filesystem; in this project the initramfs is the whole system.
-- ELF (Executable and Linkable Format) is the file format for programs, shared libraries, object files and core dumps, with headers and metadata describing what's inside. At build time the linker (`ld`) joins compiled object files into a program; at run time the dynamic linker (`ld.so`) loads shared libraries, and the kernel uses the ELF headers to map the program into memory. My BusyBox is static, so it needs no `ld.so` and no `/lib`, which is why it runs from a bare initramfs.
+I went in with most of these wrong or blurred together. Here is what I understand now, with what I thought before.
+
+- **Kernel.** A privileged guard over the processes & resources that use real silicon real estate. Programs ask it for the CPU, memory & devices through system calls. It sits one layer above the firmware: the BIOS or UEFI that runs first, and the firmware inside the hardware chips.
+- **PID 1.** The first process in user space. It starts everything else, adopts orphaned processes and must never exit. When my shell was PID 1 and I typed `exit`, the kernel panicked.
+  *Before:* I thought PID 1 makes multitasking safe. The kernel does, with its scheduler, virtual memory & CPU privilege levels.
+- **Unpacking.** Two separate steps. The kernel image (bzImage) decompresses itself into memory. Then the kernel unpacks the initramfs into a RAM-based filesystem and runs `/init` from it.
+  *Before:* I had these blurred into one. On my real install the initramfs loads drivers and mounts the real root. Here it is the whole system.
+- **ELF & linking.** ELF is the file format for programs, libraries, object files & core dumps, with headers that describe what's inside. The linker (`ld`) combines object files into a program at build time. At run time the dynamic linker (`ld.so`) loads shared libraries, and the kernel maps the program into memory from its ELF headers.
+  *Before:* I thought the linker compiles programs at run time. It doesn't compile anything. My static BusyBox needs no `ld.so` and no `/lib`, which is why it runs from a bare initramfs.
 
 ## Boot log
 
@@ -181,3 +186,7 @@ Freeing initrd memory: 1304K
 Run /init as init process
 tiny linux: kernel 7.3.8, up 0.39s
 ```
+
+---
+
+This project was written in collaboration with Opus 5.5 High Auto for learning & troubleshooting.
